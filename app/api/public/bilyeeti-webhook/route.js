@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { normalizePhone } from '@/lib/phone';
+import { getCustomer } from '@/lib/cleancloud';
 import { sendSaleEvent, verifyWebhookSignature } from '@/lib/bilyeeti';
 
 /*
@@ -90,7 +91,17 @@ export async function POST(request) {
 
   let pushed = { ok: false, reason: 'no_match' };
   if (match) {
-    const delta = match.points - match.pointsPushed;
+    // The cached `points` field can be stale (e.g. never refreshed since
+    // the historical import, which only carried phone/name across) — fetch
+    // CleanCloud's live balance before deciding what the delta even is.
+    const cleanCloudToken = process.env.CLEANCLOUD_API_TOKEN;
+    const live = await getCustomer(cleanCloudToken, match.cleanCloudId);
+    const currentPoints = Number(live?.loyaltyPointsAvailable) || 0;
+    if (currentPoints !== match.points) {
+      await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { points: currentPoints } });
+    }
+
+    const delta = currentPoints - match.pointsPushed;
     if (delta > 0) {
       pushed = await sendSaleEvent({
         key: process.env.BILYEETI_API_KEY,
@@ -101,7 +112,7 @@ export async function POST(request) {
         phoneE164: `+${phone}`,
       });
       if (pushed.ok) {
-        await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { pointsPushed: match.points } });
+        await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { pointsPushed: currentPoints } });
         await prisma.bilyeetiMember.update({ where: { id: member.id }, data: { lastPushedAt: new Date() } });
       }
     } else {

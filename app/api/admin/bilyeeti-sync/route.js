@@ -70,7 +70,16 @@ export async function POST(request) {
       data: { status: 'MATCHED', cleanCloudCustomerId: match.id },
     });
 
-    const delta = match.points - match.pointsPushed;
+    // Same as the webhook route: the cached `points` can be stale (e.g.
+    // never refreshed since the historical import), so refresh live before
+    // computing the delta.
+    const live = await getCustomer(cleanCloudToken, match.cleanCloudId);
+    const currentPoints = Number(live?.loyaltyPointsAvailable) || 0;
+    if (currentPoints !== match.points) {
+      await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { points: currentPoints } });
+    }
+
+    const delta = currentPoints - match.pointsPushed;
     let pushed = { ok: true, reason: 'no_delta' };
     if (delta > 0) {
       pushed = await sendSaleEvent({
@@ -82,7 +91,7 @@ export async function POST(request) {
         phoneE164: `+${member.phone}`,
       });
       if (pushed.ok) {
-        await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { pointsPushed: match.points } });
+        await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { pointsPushed: currentPoints } });
         await prisma.bilyeetiMember.update({ where: { id: member.id }, data: { lastPushedAt: new Date() } });
       }
     }
