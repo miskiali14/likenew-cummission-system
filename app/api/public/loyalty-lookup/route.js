@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { normalizePhone } from '@/lib/phone';
+import { getCustomer } from '@/lib/cleancloud';
 
 /*
  * Public, read-only lookup: a customer enters their phone number and sees
@@ -11,8 +13,6 @@ import prisma from '@/lib/prisma';
  * Query: ?phone=<any format, normalized below>
  */
 
-const CLEANCLOUD_API = 'https://cleancloudapp.com/api';
-
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -23,26 +23,15 @@ export async function OPTIONS() {
   return new NextResponse(null, { headers: CORS_HEADERS });
 }
 
-async function cleanCloudCall(path, body) {
-  const res = await fetch(`${CLEANCLOUD_API}/${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return res.json().catch(() => null);
-}
-
 export async function GET(request) {
   const url = new URL(request.url);
-  const rawPhone = url.searchParams.get('phone') || '';
-  const digits = rawPhone.replace(/\D/g, '').slice(-9);
-  if (digits.length < 7) {
+  const phone = normalizePhone(url.searchParams.get('phone'));
+  if (!phone) {
     return NextResponse.json({ ok: false, error: 'INVALID_PHONE' }, { status: 400, headers: CORS_HEADERS });
   }
-  const phone = '252' + digits;
 
-  const indexed = await prisma.cleanCloudCustomerIndex.findUnique({ where: { phone } });
-  if (!indexed) {
+  const cached = await prisma.cleanCloudCustomer.findUnique({ where: { phone } });
+  if (!cached) {
     return NextResponse.json({ ok: true, found: false }, { headers: CORS_HEADERS });
   }
 
@@ -51,9 +40,9 @@ export async function GET(request) {
     return NextResponse.json({ ok: false, error: 'CLEANCLOUD_API_TOKEN not configured' }, { status: 500, headers: CORS_HEADERS });
   }
 
-  const customer = await cleanCloudCall('getCustomer', { api_token: cleanCloudToken, customerID: indexed.customerID });
+  const customer = await getCustomer(cleanCloudToken, cached.cleanCloudId);
   const points = Number(customer?.loyaltyPointsAvailable) || 0;
-  const name = customer?.Name || indexed.name || null;
+  const name = customer?.Name || cached.name || null;
 
   return NextResponse.json({ ok: true, found: true, name, points }, { headers: CORS_HEADERS });
 }

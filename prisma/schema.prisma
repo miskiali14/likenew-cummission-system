@@ -98,28 +98,61 @@ model BotSession {
   updatedAt DateTime @updatedAt
 }
 
-// Tracks the last-known CleanCloud native loyaltyPointsAvailable per customer
-// so the sync can push only the delta to bilyeeti (bilyeeti accrues per
-// "sale" event — it has no "set absolute balance" call — so the only way to
-// make its running total match CleanCloud's own point balance is to send the
-// difference each time CleanCloud's number moves).
-model CleanCloudLoyalty {
-  customerID String   @id
-  points     Int      @default(0)
-  updatedAt  DateTime @updatedAt
+// Our cache of every CleanCloud customer we've seen (CleanCloud has no
+// "find by phone" API — only lookup by customerID, or a 31-day signup-date
+// range — so this is built by walking that range once and kept fresh by
+// the cron/webhook afterward). `points` is CleanCloud's own
+// loyaltyPointsAvailable; `pointsPushed` is the last value we successfully
+// sent to bilyeeti, so the sync only ever sends the difference (bilyeeti
+// has no "set absolute balance" call, only amount-based "sale" events).
+model CleanCloudCustomer {
+  id           String    @id @default(uuid())
+  cleanCloudId String    @unique
+  phone        String    @unique // normalized: 252XXXXXXXXX
+  name         String?
+  points       Int       @default(0)
+  pointsPushed Int       @default(0)
+  kgRemaining  Int?      // from getSubscription — field name pending a live example
+  lastSyncedAt DateTime  @default(now()) @updatedAt
+
+  bilyeetiMember BilyeetiMember?
 }
 
-// CleanCloud has no "find customer by phone" API call — only lookup by
-// customerID, or a signup-date range. This index is built by walking that
-// date range once (read-only against CleanCloud) and caching phone ->
-// customerID here, so the public points-lookup page can resolve a phone
-// number instantly instead of re-scanning CleanCloud's whole customer list
-// on every request.
-model CleanCloudCustomerIndex {
-  phone      String   @id
-  customerID String
-  name       String?
-  updatedAt  DateTime @updatedAt
+// A bilyeeti loyalty-card member, known to us only once bilyeeti tells us
+// about them (their "Outbound webhooks" — customer.created / card.issued —
+// since there's no "list all members" API). We never create bilyeeti
+// customers ourselves (their register-customer endpoint is broken on
+// their side); we only match an existing member to a CleanCloudCustomer by
+// phone and push points onto their card via the proven-working sales-event
+// endpoint.
+model BilyeetiMember {
+  id                   String    @id @default(uuid())
+  bilyeetiCustomerId   String?   @unique
+  phone                String    @unique // normalized
+  name                 String?
+  status               String    @default("PENDING") // PENDING | MATCHED | NOT_FOUND
+  cleanCloudCustomerId String?   @unique
+  cleanCloudCustomer   CleanCloudCustomer? @relation(fields: [cleanCloudCustomerId], references: [id])
+  lastPushedAt         DateTime?
+  createdAt            DateTime  @default(now())
+}
+
+model SyncLog {
+  id        String   @id @default(uuid())
+  type      String   // "import" | "webhook" | "cron_push" | "manual_push"
+  status    String   // "OK" | "ERROR"
+  message   String?
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+}
+
+// One row per "cleancloud:YYYY-MM" — tracks CleanCloud API calls against
+// their 50,000/month limit so the dashboard can show usage and we can warn
+// before hitting it.
+model ApiUsageCounter {
+  key   String @id
+  count Int    @default(0)
 }
 
 model User {
