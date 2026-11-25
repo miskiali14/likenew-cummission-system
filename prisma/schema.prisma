@@ -101,40 +101,16 @@ model BotSession {
 // Our cache of every CleanCloud customer we've seen (CleanCloud has no
 // "find by phone" API — only lookup by customerID, or a 31-day signup-date
 // range — so this is built by walking that range once and kept fresh by
-// the cron/webhook afterward). `points` is CleanCloud's own
-// loyaltyPointsAvailable; `pointsPushed` is the last value we successfully
-// sent to bilyeeti, so the sync only ever sends the difference (bilyeeti
-// has no "set absolute balance" call, only amount-based "sale" events).
+// the cron afterward). `points` is CleanCloud's own loyaltyPointsAvailable,
+// read live by /api/public/loyalty-lookup for the public points-check page.
 model CleanCloudCustomer {
   id           String    @id @default(uuid())
   cleanCloudId String    @unique
   phone        String    @unique // normalized: 252XXXXXXXXX
   name         String?
   points       Int       @default(0)
-  pointsPushed Int       @default(0)
   kgRemaining  Int?      // from getSubscription — field name pending a live example
   lastSyncedAt DateTime  @default(now()) @updatedAt
-
-  bilyeetiMember BilyeetiMember?
-}
-
-// A bilyeeti loyalty-card member, known to us only once bilyeeti tells us
-// about them (their "Outbound webhooks" — customer.created / card.issued —
-// since there's no "list all members" API). We never create bilyeeti
-// customers ourselves (their register-customer endpoint is broken on
-// their side); we only match an existing member to a CleanCloudCustomer by
-// phone and push points onto their card via the proven-working sales-event
-// endpoint.
-model BilyeetiMember {
-  id                   String    @id @default(uuid())
-  bilyeetiCustomerId   String?   @unique
-  phone                String    @unique // normalized
-  name                 String?
-  status               String    @default("PENDING") // PENDING | MATCHED | NOT_FOUND
-  cleanCloudCustomerId String?   @unique
-  cleanCloudCustomer   CleanCloudCustomer? @relation(fields: [cleanCloudCustomerId], references: [id])
-  lastPushedAt         DateTime?
-  createdAt            DateTime  @default(now())
 }
 
 model SyncLog {

@@ -26,7 +26,6 @@ import {
   PackagePlus,
   ClipboardCheck,
   Star,
-  Gift,
   LogOut,
   FileText,
 } from 'lucide-react';
@@ -166,7 +165,6 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
               <NavLink href="/dashboard/customer-surveys/report" icon={BarChart3} label="Loyalty Calls Report" isActive={isActive('/dashboard/customer-surveys/report')} />
               <NavLink href="/dashboard/feedback" icon={Star} label="Customer Feedback" isActive={isActive('/dashboard/feedback')} />
               <NavLink href="/dashboard/job-applications" icon={FileText} label="Job Applications" isActive={isActive('/dashboard/job-applications')} />
-              <NavLink href="/dashboard/bilyeeti-sync" icon={Gift} label="bilyeeti Sync" isActive={isActive('/dashboard/bilyeeti-sync')} />
 
               <div className="border-t border-white/10 pt-1" />
             </>

@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { getOrders, getCustomer } from '@/lib/cleancloud';
-import { sendSaleEvent } from '@/lib/bilyeeti';
 import { normalizePhone } from '@/lib/phone';
 
 /*
@@ -13,13 +12,8 @@ import { normalizePhone } from '@/lib/phone';
  * external scheduler (GitHub Actions) calls this endpoint every 15-30 min
  * instead. For every order that's reached Completed since the last run:
  *   1) sends the customer a WhatsApp feedback request (1-5).
- *   2) refreshes our CleanCloudCustomer cache (points, etc).
- *   3) if they already have a MATCHED bilyeeti card (found via the
- *      bilyeeti-webhook when they signed up — we never create bilyeeti
- *      customers ourselves, see lib/bilyeeti.js), pushes the points delta.
- *      If they don't have a card yet, there's nothing to push to — the
- *      webhook will handle it whenever they do sign up.
- * Each step is best-effort — one failing doesn't stop the rest.
+ *   2) refreshes our CleanCloudCustomer cache (points, etc) so
+ *      /api/public/loyalty-lookup stays accurate.
  *
  * Auth: ?secret=<FEEDBACK_API_SECRET>
  * Query: ?windowSeconds=1800 (optional, default 1800 = 30 min lookback —
@@ -140,51 +134,21 @@ export async function GET(request) {
     });
     const feedbackSend = await sendWatiMessage(waId, FEEDBACK_REQUEST.so(order.id));
 
-    // 2) Refresh our CleanCloud cache.
+    // 2) Refresh our CleanCloud cache, so a later /check-points lookup for
+    // this phone doesn't need to wait on the next full import.
     const currentPoints = Number(customer?.loyaltyPointsAvailable) || 0;
     const name = customer?.Name || null;
-    const cached = await prisma.cleanCloudCustomer.upsert({
+    await prisma.cleanCloudCustomer.upsert({
       where: { cleanCloudId: String(order.customerID) },
       create: { cleanCloudId: String(order.customerID), phone, name, points: currentPoints },
       update: { phone, name, points: currentPoints },
-    });
-
-    // 3) Push the delta only if this customer already has a bilyeeti card
-    // (found via the webhook when they signed up — we never create one).
-    const member = await prisma.bilyeetiMember.findUnique({ where: { phone } });
-    let bilyeetiResult = { ok: false, reason: 'no_bilyeeti_card' };
-    const delta = currentPoints - cached.pointsPushed;
-
-    if (member?.status === 'MATCHED' && delta > 0) {
-      bilyeetiResult = await sendSaleEvent({
-        key: process.env.BILYEETI_API_KEY,
-        secret: process.env.BILYEETI_API_SECRET,
-        idempotencyKey: `cc-loyalty-${order.customerID}-${Date.now()}`,
-        externalId: order.customerID,
-        deltaPoints: delta,
-        phoneE164: `+${phone}`,
-      });
-      if (bilyeetiResult.ok) {
-        await prisma.cleanCloudCustomer.update({ where: { id: cached.id }, data: { pointsPushed: currentPoints } });
-        await prisma.bilyeetiMember.update({ where: { id: member.id }, data: { lastPushedAt: new Date() } });
-      }
-    }
-
-    await prisma.syncLog.create({
-      data: {
-        type: 'cron_push',
-        status: bilyeetiResult.ok || bilyeetiResult.reason ? 'OK' : 'ERROR',
-        message: `order=${order.id} phone=${phone} points=${currentPoints} delta=${delta} bilyeeti=${JSON.stringify(bilyeetiResult).slice(0, 300)}`,
-      },
     });
 
     results.push({
       orderId: order.id,
       phone,
       currentPoints,
-      delta,
       feedbackSent: feedbackSend.sent,
-      bilyeetiSent: bilyeetiResult.ok,
     });
   }
 

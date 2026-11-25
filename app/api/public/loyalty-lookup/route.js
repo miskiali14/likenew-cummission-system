@@ -6,8 +6,8 @@ import { getCustomer } from '@/lib/cleancloud';
 /*
  * Public, read-only lookup: a customer enters their phone number and sees
  * their current CleanCloud loyaltyPointsAvailable. Nothing is written to
- * CleanCloud or bilyeeti here — this never sends or credits anything, it
- * only displays what CleanCloud already has.
+ * CleanCloud here — this never sends or credits anything, it only
+ * displays what CleanCloud already has.
  *
  * Method: GET
  * Query: ?phone=<any format, normalized below>
