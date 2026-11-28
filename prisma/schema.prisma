@@ -109,8 +109,27 @@ model CleanCloudCustomer {
   phone        String    @unique // normalized: 252XXXXXXXXX
   name         String?
   points       Int       @default(0)
+  pointsPushed Int       @default(0) // last value successfully pushed to bilyeeti (delta base)
   kgRemaining  Int?      // from getSubscription — field name pending a live example
   lastSyncedAt DateTime  @default(now()) @updatedAt
+
+  bilyeetiMember BilyeetiMember?
+}
+
+// A bilyeeti loyalty-card member, discovered only via their outbound
+// webhook (customer.created / card.issued) when someone joins through
+// bilyeeti's own QR — we never create bilyeeti customers ourselves (see
+// lib/bilyeeti.js). Matched to CleanCloudCustomer by phone.
+model BilyeetiMember {
+  id                   String    @id @default(uuid())
+  bilyeetiCustomerId   String?   @unique
+  phone                String    @unique // normalized
+  name                 String?
+  status               String    @default("PENDING") // PENDING | MATCHED | NOT_FOUND
+  cleanCloudCustomerId String?   @unique
+  cleanCloudCustomer   CleanCloudCustomer? @relation(fields: [cleanCloudCustomerId], references: [id])
+  lastPushedAt         DateTime?
+  createdAt            DateTime  @default(now())
 }
 
 model SyncLog {
