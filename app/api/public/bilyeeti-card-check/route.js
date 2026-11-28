@@ -63,8 +63,11 @@ export async function POST(request) {
   try {
     const live = await getCustomer(process.env.CLEANCLOUD_API_TOKEN, match.cleanCloudId);
     points = Number(live?.loyaltyPointsAvailable) || 0;
-    if (points !== match.points) {
-      await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { points } });
+    if (points !== match.points || match.pointsPushed !== points) {
+      // Opening points (set here) land directly on the card, outside the
+      // sales-event ledger — so pointsPushed must track them too, or a
+      // later events push would re-credit this same amount on top.
+      await prisma.cleanCloudCustomer.update({ where: { id: match.id }, data: { points, pointsPushed: points } });
     }
   } catch {
     // Live lookup failed (rate limit, network) — fall back to our cached value rather than miss the 5s window.
