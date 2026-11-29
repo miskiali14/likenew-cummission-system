@@ -54,13 +54,15 @@ export async function POST(request) {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // A Viewer's branch can be explicitly "All" (sent from the Branch select
-    // when "All Branches" is chosen) to mean null — unscoped, sees both KM5
-    // and HQ combined. Every other role always needs one real branch.
+    // A Viewer/Sales/QC's branch can be explicitly "All" (sent from the
+    // Branch select when "All Branches" is chosen) to mean null —
+    // unscoped, works/sees both KM5 and HQ combined. Every other role
+    // always needs one real branch.
+    const crossBranchCapableRoles = ['VIEWER', 'SALES', 'QUALITY_CONTROL'];
     const resolvedBranch =
       role === 'ADMIN'
         ? null
-        : role === 'VIEWER' && (!branch || branch === 'All')
+        : crossBranchCapableRoles.includes(role) && (!branch || branch === 'All')
         ? null
         : branch || 'HQ';
 

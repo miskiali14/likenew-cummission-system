@@ -507,8 +507,13 @@ export default function DashboardPage() {
     setAuthLoading(false);
   }, [router]);
 
+  // A cross-branch Sales/QC user (branch = null, works both KM5 and HQ) has
+  // to pick which branch each new log belongs to — everyone else's branch
+  // is fixed by their account, so this is only ever read for them.
+  const [logFormBranch, setLogFormBranch] = useState('HQ');
+
   // Dynamic Staff Memoization
-  const currentBranch = user?.branch || 'HQ';
+  const currentBranch = user?.branch || logFormBranch;
   // Display-only label: a Viewer with no branch assigned (branch = null) sees
   // both KM5 and HQ combined — the branch filter above is never actually
   // applied to their queries server-side (lib/branch.js resolveBranch), but
@@ -748,6 +753,9 @@ export default function DashboardPage() {
         shift: formData.shift,
         employeeId: formData.employeeId,
         durationMinutes: formData.durationMinutes === '' ? null : Number(formData.durationMinutes),
+        // Only meaningful for a cross-branch user (user.branch === null) —
+        // the server ignores this and uses the account's own branch otherwise.
+        ...(!user.branch ? { branch: currentBranch } : {}),
       };
 
       await API.post('/logs', payload);
@@ -1222,9 +1230,20 @@ export default function DashboardPage() {
                 <h2 className="text-lg font-bold text-slate-800 dark:text-white">
                   Register New Log ({user?.role === 'QUALITY_CONTROL' ? 'Ironing' : 'Washing'})
                 </h2>
-                <span className="text-xs px-3 py-1 bg-slate-100 dark:bg-ink-700 text-slate-600 dark:text-ink-300 rounded-lg font-semibold border border-slate-200 dark:border-ink-600">
-                  Branch: {currentBranch}
-                </span>
+                {user?.branch ? (
+                  <span className="text-xs px-3 py-1 bg-slate-100 dark:bg-ink-700 text-slate-600 dark:text-ink-300 rounded-lg font-semibold border border-slate-200 dark:border-ink-600">
+                    Branch: {currentBranch}
+                  </span>
+                ) : (
+                  <select
+                    value={logFormBranch}
+                    onChange={(e) => setLogFormBranch(e.target.value)}
+                    className="text-xs px-3 py-1 bg-slate-100 dark:bg-ink-700 text-slate-600 dark:text-ink-300 rounded-lg font-semibold border border-slate-200 dark:border-ink-600 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer"
+                  >
+                    <option value="HQ">Branch: HQ</option>
+                    <option value="KM5">Branch: KM5</option>
+                  </select>
+                )}
               </div>
 
               <form onSubmit={handleSubmitLog} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1365,15 +1384,15 @@ export default function DashboardPage() {
                 Always today's report — only Admin can browse other dates. */}
             <StaffSummaryReport
               staffSummary={staffSummary}
-              title={`${currentBranch} Branch Report — Today (${currentDept === 'IRONING' ? 'Ironing' : 'Washing'})`}
-              subtitle="How everyone in your branch & department is performing today"
-              showBranchColumn={false}
+              title={`${user?.branch ? currentBranch : 'KM5 & HQ'} Branch Report — Today (${currentDept === 'IRONING' ? 'Ironing' : 'Washing'})`}
+              subtitle={`How everyone${user?.branch ? ' in your branch' : ''} is performing today`}
+              showBranchColumn={!user?.branch}
             />
 
             {/* LOGS LIST FOR STAFF */}
             <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
               <h3 className="text-md font-bold text-slate-800 dark:text-white mb-4">
-                Today's Logs — {currentBranch} Branch ({user?.role === 'QUALITY_CONTROL' ? 'Ironing' : 'Washing'})
+                Today's Logs — {user?.branch ? `${currentBranch} Branch` : 'KM5 & HQ'} ({user?.role === 'QUALITY_CONTROL' ? 'Ironing' : 'Washing'})
               </h3>
 
               <div className="overflow-x-auto">
@@ -1381,6 +1400,7 @@ export default function DashboardPage() {
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase">
                       <th className="py-3 px-2">Order ID</th>
+                      {!user?.branch && <th className="py-3 px-2">Branch</th>}
                       <th className="py-3 px-2">Staff</th>
                       <th className="py-3 px-2">Qty</th>
                       <th className="py-3 px-2">Duration (Min)</th>
@@ -1390,8 +1410,8 @@ export default function DashboardPage() {
                   <tbody>
                     {logs.length === 0 ? (
                       <tr>
-                        <td colSpan="5" className="text-center py-6 text-slate-400 dark:text-ink-500">
-                          No logs registered today for {currentBranch} branch yet.
+                        <td colSpan={user?.branch ? 5 : 6} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                          No logs registered today for {user?.branch ? `${currentBranch} branch` : 'KM5 & HQ'} yet.
                         </td>
                       </tr>
                     ) : (
@@ -1406,6 +1426,9 @@ export default function DashboardPage() {
                                 </span>
                               )}
                             </td>
+                            {!user?.branch && (
+                              <td className="py-3 px-2 text-slate-600 dark:text-ink-300">{item.branch}</td>
+                            )}
                             {idx === 0 && (
                               <td className="py-3 px-2 align-top" rowSpan={group.orders.length}>
                                 {group.staffName}

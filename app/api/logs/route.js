@@ -17,10 +17,16 @@ export async function POST(request) {
     const role = user.role;
 
     const date = role === 'ADMIN' ? body.date || todayStr() : todayStr();
-    const branch = role === 'ADMIN' ? (body.branch || 'HQ') : user.branch;
+    // A cross-branch Sales/QC user (branch = null, sees/works both KM5 and
+    // HQ) must say which branch this specific order belongs to; everyone
+    // else is locked to their own assigned branch regardless of body.branch.
+    const branch = role === 'ADMIN' ? (body.branch || 'HQ') : (user.branch || body.branch);
     const department = role === 'ADMIN' ? body.department : ROLE_DEPARTMENT_MAP[role];
     const registrarRole = role === 'ADMIN' ? body.registrarRole : role;
 
+    if (!branch || !['HQ', 'KM5'].includes(branch)) {
+      return NextResponse.json({ message: 'Please select a branch (HQ or KM5)' }, { status: 400 });
+    }
     if (!department || !['WASHING', 'IRONING'].includes(department)) {
       return NextResponse.json({ message: 'Invalid or undetermined department' }, { status: 400 });
     }

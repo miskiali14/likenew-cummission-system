@@ -5,6 +5,10 @@ import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
 import { Loader2, UserPlus, Trash2, Shield, Building, AlertCircle, CheckCircle2, X, KeyRound } from 'lucide-react';
 
+// Roles that can be scoped to a single branch OR left unscoped ("All
+// Branches" -> branch = null), working/viewing both KM5 and HQ combined.
+const CROSS_BRANCH_ROLES = ['VIEWER', 'SALES', 'QUALITY_CONTROL'];
+
 export default function UsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState([]);
@@ -170,7 +174,7 @@ export default function UsersPage() {
                   </td>
                   <td className="p-4">
                     <span className="inline-flex items-center gap-1 text-gray-600 dark:text-ink-300">
-                      <Building size={14} /> {u.branch || (u.role === 'VIEWER' ? 'All Branches' : '—')}
+                      <Building size={14} /> {u.branch || (CROSS_BRANCH_ROLES.includes(u.role) ? 'All Branches' : '—')}
                     </span>
                   </td>
                   <td className="p-4 text-gray-500 dark:text-ink-400">
@@ -245,7 +249,7 @@ export default function UsersPage() {
                   <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Role</label>
                   <select
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value, branch: e.target.value === 'VIEWER' ? formData.branch : (formData.branch === 'All' ? 'HQ' : formData.branch) })}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value, branch: CROSS_BRANCH_ROLES.includes(e.target.value) ? formData.branch : (formData.branch === 'All' ? 'HQ' : formData.branch) })}
                     className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
                   >
                     <option value="SALES">SALES</option>
@@ -269,7 +273,7 @@ export default function UsersPage() {
                     >
                       <option value="HQ">HQ</option>
                       <option value="KM5">KM5</option>
-                      {formData.role === 'VIEWER' && (
+                      {CROSS_BRANCH_ROLES.includes(formData.role) && (
                         <option value="All">All Branches (KM5 + HQ)</option>
                       )}
                     </select>

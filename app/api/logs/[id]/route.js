@@ -21,7 +21,9 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
     }
     if (user.role !== 'ADMIN') {
-      if (existingLog.branch !== user.branch) {
+      // A null branch means a cross-branch Sales/QC user (works both KM5 and
+      // HQ) — skip the branch match, everyone else is locked to their own.
+      if (user.branch && existingLog.branch !== user.branch) {
         return NextResponse.json(
           { message: 'You do not have permission to modify this log' },
           { status: 403 }
@@ -85,7 +87,7 @@ export async function DELETE(request, { params }) {
     }
 
     if (user.role !== 'ADMIN') {
-      if (existingLog.branch !== user.branch) {
+      if (user.branch && existingLog.branch !== user.branch) {
         return NextResponse.json(
           { message: 'You do not have permission to delete this log' },
           { status: 403 }
