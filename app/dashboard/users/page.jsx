@@ -170,7 +170,7 @@ export default function UsersPage() {
                   </td>
                   <td className="p-4">
                     <span className="inline-flex items-center gap-1 text-gray-600 dark:text-ink-300">
-                      <Building size={14} /> {u.branch || '—'}
+                      <Building size={14} /> {u.branch || (u.role === 'VIEWER' ? 'All Branches' : '—')}
                     </span>
                   </td>
                   <td className="p-4 text-gray-500 dark:text-ink-400">
@@ -245,7 +245,7 @@ export default function UsersPage() {
                   <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Role</label>
                   <select
                     value={formData.role}
-                    onChange={(e) => setFormData({ ...formData, role: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, role: e.target.value, branch: e.target.value === 'VIEWER' ? formData.branch : (formData.branch === 'All' ? 'HQ' : formData.branch) })}
                     className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
                   >
                     <option value="SALES">SALES</option>
@@ -269,6 +269,9 @@ export default function UsersPage() {
                     >
                       <option value="HQ">HQ</option>
                       <option value="KM5">KM5</option>
+                      {formData.role === 'VIEWER' && (
+                        <option value="All">All Branches (KM5 + HQ)</option>
+                      )}
                     </select>
                   </div>
                 )}

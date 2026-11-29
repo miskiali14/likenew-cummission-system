@@ -509,6 +509,12 @@ export default function DashboardPage() {
 
   // Dynamic Staff Memoization
   const currentBranch = user?.branch || 'HQ';
+  // Display-only label: a Viewer with no branch assigned (branch = null) sees
+  // both KM5 and HQ combined — the branch filter above is never actually
+  // applied to their queries server-side (lib/branch.js resolveBranch), but
+  // `currentBranch` still needs *some* value there, so this keeps the header
+  // text honest without touching that query logic.
+  const branchLabel = user?.branch || (user?.role === 'VIEWER' ? 'KM5 & HQ' : currentBranch);
   const currentDept = user?.role === 'QUALITY_CONTROL' ? 'IRONING' : 'WASHING';
   // Sales/QC can only edit or delete orders registered today; Admin has no such limit.
   const todayStr = new Date().toISOString().split('T')[0];
@@ -1481,9 +1487,9 @@ export default function DashboardPage() {
                   <Users size={22} />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-800 dark:text-white">{currentBranch} Branch — Read-Only View</h2>
+                  <h2 className="text-lg font-bold text-slate-800 dark:text-white">{branchLabel} — Read-Only View</h2>
                   <p className="text-xs text-slate-500 dark:text-ink-400">
-                    You can view {user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing and Ironing'} activity for {currentBranch}. Viewing only — no changes can be made.
+                    You can view {user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing and Ironing'} activity for {branchLabel}. Viewing only — no changes can be made.
                   </p>
                 </div>
               </div>
@@ -1554,16 +1560,16 @@ export default function DashboardPage() {
             {/* STAFF SUMMARY — scoped to assigned department (or both), with its own date range */}
             <StaffSummaryReport
               staffSummary={viewerStaffFilter ? staffSummary.filter((s) => s.staffName === viewerStaffFilter) : staffSummary}
-              title={viewerStaffFilter ? `${viewerStaffFilter} — Full Report` : `${currentBranch} Branch Report`}
-              subtitle={viewerStaffFilter ? `Everything logged under ${viewerStaffFilter} in this date range` : `How everyone in your branch is performing${user?.department ? '' : ' (Washing & Ironing)'}`}
-              showBranchColumn={false}
+              title={viewerStaffFilter ? `${viewerStaffFilter} — Full Report` : `${branchLabel} Report`}
+              subtitle={viewerStaffFilter ? `Everything logged under ${viewerStaffFilter} in this date range` : `How everyone is performing${user?.department ? '' : ' (Washing & Ironing)'}`}
+              showBranchColumn={!user?.branch}
               showChart={false}
             />
 
             {/* LOGS — no actions */}
             <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
               <h3 className="text-md font-bold text-slate-800 dark:text-white mb-4">
-                Logs — {viewerStaffFilter || `${currentBranch} Branch`} ({user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing & Ironing'})
+                Logs — {viewerStaffFilter || `${branchLabel}`} ({user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing & Ironing'})
               </h3>
 
               <div className="overflow-x-auto">
@@ -1572,6 +1578,7 @@ export default function DashboardPage() {
                     <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase">
                       <th className="py-3 px-2">Order ID</th>
                       {!user?.department && <th className="py-3 px-2">Department</th>}
+                      {!user?.branch && <th className="py-3 px-2">Branch</th>}
                       <th className="py-3 px-2">Staff</th>
                       <th className="py-3 px-2">Qty</th>
                       <th className="py-3 px-2">Duration (Min)</th>
@@ -1580,8 +1587,8 @@ export default function DashboardPage() {
                   <tbody>
                     {(viewerStaffFilter ? logs.filter((l) => l.staffName === viewerStaffFilter) : logs).length === 0 ? (
                       <tr>
-                        <td colSpan={user?.department ? 4 : 5} className="text-center py-6 text-slate-400 dark:text-ink-500">
-                          No logs found for {viewerStaffFilter || `${currentBranch} branch`} in this date range.
+                        <td colSpan={(user?.department ? 4 : 5) + (user?.branch ? 0 : 1)} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                          No logs found for {viewerStaffFilter || branchLabel} in this date range.
                         </td>
                       </tr>
                     ) : (
@@ -1608,6 +1615,9 @@ export default function DashboardPage() {
                                   {item.department}
                                 </span>
                               </td>
+                            )}
+                            {!user?.branch && (
+                              <td className="py-3 px-2 text-slate-600 dark:text-ink-300">{item.branch}</td>
                             )}
                             {idx === 0 && (
                               <td className="py-3 px-2 align-top" rowSpan={group.orders.length}>
