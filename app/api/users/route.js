@@ -17,6 +17,7 @@ export async function GET(request) {
         role: true,
         branch: true,
         department: true,
+        canManageLogs: true,
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
@@ -38,7 +39,7 @@ export async function POST(request) {
   if (auth.response) return auth.response;
 
   try {
-    const { name, email, password, role, branch, department } = await request.json();
+    const { name, email, password, role, branch, department, canManageLogs } = await request.json();
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -74,6 +75,7 @@ export async function POST(request) {
         role: role || 'SALES',
         branch: resolvedBranch,
         department: role === 'VIEWER' && department ? department : null,
+        canManageLogs: role === 'VIEWER' ? !!canManageLogs : false,
       },
       select: {
         id: true,
@@ -82,6 +84,7 @@ export async function POST(request) {
         role: true,
         branch: true,
         department: true,
+        canManageLogs: true,
       },
     });
 

@@ -3,16 +3,22 @@ import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { isToday } from '@/lib/date';
 
-// Update an order — Admin can edit any log, any date. Sales/QC can only edit
-// logs in their own branch that were registered today. Any of orderId,
-// quantity, shift, employeeId, durationMinutes may be included; only the
-// fields present in the body are changed.
+// Update an order — Admin can edit any log, any date. A "full access"
+// Viewer (canManageLogs) can edit any log in their own branch/department
+// (null = both), any date. Sales/QC can only edit logs in their own branch
+// that were registered today. Any of orderId, quantity, shift, employeeId,
+// durationMinutes may be included; only the fields present in the body
+// are changed.
 export async function PATCH(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
   try {
+    if (user.role === 'VIEWER' && !user.canManageLogs) {
+      return NextResponse.json({ message: 'You do not have permission to modify logs' }, { status: 403 });
+    }
+
     const { id } = await params;
     const body = await request.json();
 
@@ -20,7 +26,22 @@ export async function PATCH(request, { params }) {
     if (!existingLog) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
     }
-    if (user.role !== 'ADMIN') {
+    if (user.role === 'VIEWER') {
+      // A null branch/department means cross-branch/both-departments — skip
+      // that match. Full access, any date (unlike Sales/QC below).
+      if (user.branch && existingLog.branch !== user.branch) {
+        return NextResponse.json(
+          { message: 'You do not have permission to modify this log' },
+          { status: 403 }
+        );
+      }
+      if (user.department && existingLog.department !== user.department) {
+        return NextResponse.json(
+          { message: 'You do not have permission to modify this log' },
+          { status: 403 }
+        );
+      }
+    } else if (user.role !== 'ADMIN') {
       // A null branch means a cross-branch Sales/QC user (works both KM5 and
       // HQ) — skip the branch match, everyone else is locked to their own.
       if (user.branch && existingLog.branch !== user.branch) {
@@ -71,14 +92,20 @@ export async function PATCH(request, { params }) {
   }
 }
 
-// Delete Log — Admin can delete any log, any date (corrects mistaken entries).
-// Sales/QC can only delete logs in their own branch that were registered today.
+// Delete Log — Admin can delete any log, any date (corrects mistaken
+// entries). A "full access" Viewer (canManageLogs) can delete any log in
+// their own branch/department (null = both), any date. Sales/QC can only
+// delete logs in their own branch that were registered today.
 export async function DELETE(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
   try {
+    if (user.role === 'VIEWER' && !user.canManageLogs) {
+      return NextResponse.json({ message: 'You do not have permission to delete logs' }, { status: 403 });
+    }
+
     const { id } = await params;
 
     const existingLog = await prisma.log.findUnique({ where: { id } });
@@ -86,7 +113,20 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
     }
 
-    if (user.role !== 'ADMIN') {
+    if (user.role === 'VIEWER') {
+      if (user.branch && existingLog.branch !== user.branch) {
+        return NextResponse.json(
+          { message: 'You do not have permission to delete this log' },
+          { status: 403 }
+        );
+      }
+      if (user.department && existingLog.department !== user.department) {
+        return NextResponse.json(
+          { message: 'You do not have permission to delete this log' },
+          { status: 403 }
+        );
+      }
+    } else if (user.role !== 'ADMIN') {
       if (user.branch && existingLog.branch !== user.branch) {
         return NextResponse.json(
           { message: 'You do not have permission to delete this log' },

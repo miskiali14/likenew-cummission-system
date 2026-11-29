@@ -33,6 +33,7 @@ export async function POST(request) {
         role: user.role,
         branch: user.branch,
         department: user.department,
+        canManageLogs: user.canManageLogs,
         fullName: user.fullName,
       },
       process.env.JWT_SECRET || 'supersecretkey',
@@ -49,6 +50,7 @@ export async function POST(request) {
         role: user.role,
         branch: user.branch,
         department: user.department,
+        canManageLogs: user.canManageLogs,
       },
     });
   } catch (error) {

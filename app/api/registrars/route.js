@@ -2,9 +2,13 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 
-// Fetch Registrars (Admin: all/filterable; SALES/QC: their own branch only)
+// Fetch Registrars (Admin: all/filterable; SALES/QC/Viewer: their own
+// branch only — or, for a cross-branch one, whichever branch the client
+// asks for). Registrars are recorded under Sales/QC's role, so a
+// write-enabled Viewer looks up registrars under whichever of those two
+// roles matches their (effective) department, not their own literal role.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -16,12 +20,15 @@ export async function GET(request) {
 
     if (user.role === 'ADMIN') {
       if (branch && branch !== 'All') where.branch = branch;
+      if (role) where.role = role;
+    } else if (user.role === 'VIEWER') {
+      if (user.branch) where.branch = user.branch;
+      else if (branch && ['HQ', 'KM5'].includes(branch)) where.branch = branch;
+      where.role = user.department === 'IRONING' ? 'QUALITY_CONTROL' : 'SALES';
     } else {
       where.branch = user.branch;
       where.role = user.role;
     }
-
-    if (role && user.role === 'ADMIN') where.role = role;
 
     const registrars = await prisma.registrar.findMany({
       where,

@@ -520,7 +520,12 @@ export default function DashboardPage() {
   // `currentBranch` still needs *some* value there, so this keeps the header
   // text honest without touching that query logic.
   const branchLabel = user?.branch || (user?.role === 'VIEWER' ? 'KM5 & HQ' : currentBranch);
-  const currentDept = user?.role === 'QUALITY_CONTROL' ? 'IRONING' : 'WASHING';
+  const currentDept =
+    user?.role === 'QUALITY_CONTROL' ? 'IRONING' : user?.role === 'VIEWER' ? (user?.department || 'WASHING') : 'WASHING';
+  // True for Sales/QC (who always create logs) and a bespoke "full access"
+  // Viewer (canManageLogs) — gates the Register New Log form and the
+  // Edit/Delete actions on the Viewer's own logs table.
+  const canCreateLogs = (user?.role !== 'ADMIN' && user?.role !== 'VIEWER') || (user?.role === 'VIEWER' && user?.canManageLogs);
   // Sales/QC can only edit or delete orders registered today; Admin has no such limit.
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -546,12 +551,12 @@ export default function DashboardPage() {
 
   useEffect(() => {
     // Only roles that actually register logs need the Employee/Registrar
-    // pickers — Viewer is read-only and never creates a log.
-    if (user && (user.role === 'SALES' || user.role === 'QUALITY_CONTROL')) {
+    // pickers — a plain (read-only) Viewer never creates a log.
+    if (user && canCreateLogs) {
       fetchEmployees();
       fetchRegistrars();
     }
-  }, [user, fetchEmployees, fetchRegistrars]);
+  }, [user, canCreateLogs, fetchEmployees, fetchRegistrars]);
 
   // Update default staff selection in form when the employee list changes
   useEffect(() => {
@@ -1221,12 +1226,12 @@ export default function DashboardPage() {
           </>
         )}
 
-        {/* STAFF (SALES / QUALITY CONTROL) DASHBOARD */}
-        {user?.role !== 'ADMIN' && user?.role !== 'VIEWER' && (
-          <div className="space-y-8">
-            {/* Form */}
-            <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
-              <div className="border-b border-slate-100 dark:border-ink-700 pb-3 mb-5 flex justify-between items-center">
+        {/* REGISTER NEW LOG — Sales/QC always; also a bespoke "full access"
+            Viewer (canManageLogs), who otherwise keeps the read-only Viewer
+            dashboard below rather than switching to the Sales/QC one. */}
+        {canCreateLogs && (
+          <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm mb-8">
+            <div className="border-b border-slate-100 dark:border-ink-700 pb-3 mb-5 flex justify-between items-center">
                 <h2 className="text-lg font-bold text-slate-800 dark:text-white">
                   Register New Log ({user?.role === 'QUALITY_CONTROL' ? 'Ironing' : 'Washing'})
                 </h2>
@@ -1350,8 +1355,12 @@ export default function DashboardPage() {
                   </button>
                 </div>
               </form>
-            </div>
+          </div>
+        )}
 
+        {/* STAFF (SALES / QUALITY CONTROL) DASHBOARD */}
+        {user?.role !== 'ADMIN' && user?.role !== 'VIEWER' && (
+          <div className="space-y-8">
             {/* MY LOGS PERSONAL STATS */}
             {myLogsData.staffName && (
               <div className="bg-gradient-to-br from-brand-800 to-brand-900 text-white rounded-2xl p-6 shadow-md border border-brand-800/50 space-y-4">
@@ -1510,9 +1519,11 @@ export default function DashboardPage() {
                   <Users size={22} />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-800 dark:text-white">{branchLabel} — Read-Only View</h2>
+                  <h2 className="text-lg font-bold text-slate-800 dark:text-white">
+                    {branchLabel} {user?.canManageLogs ? '' : '— Read-Only View'}
+                  </h2>
                   <p className="text-xs text-slate-500 dark:text-ink-400">
-                    You can view {user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing and Ironing'} activity for {branchLabel}. Viewing only — no changes can be made.
+                    You can {user?.canManageLogs ? 'view and manage' : 'view'} {user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing and Ironing'} activity for {branchLabel}.{user?.canManageLogs ? '' : ' Viewing only — no changes can be made.'}
                   </p>
                 </div>
               </div>
@@ -1605,12 +1616,13 @@ export default function DashboardPage() {
                       <th className="py-3 px-2">Staff</th>
                       <th className="py-3 px-2">Qty</th>
                       <th className="py-3 px-2">Duration (Min)</th>
+                      {user?.canManageLogs && <th className="py-3 px-2">Action</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {(viewerStaffFilter ? logs.filter((l) => l.staffName === viewerStaffFilter) : logs).length === 0 ? (
                       <tr>
-                        <td colSpan={(user?.department ? 4 : 5) + (user?.branch ? 0 : 1)} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                        <td colSpan={(user?.department ? 4 : 5) + (user?.branch ? 0 : 1) + (user?.canManageLogs ? 1 : 0)} className="text-center py-6 text-slate-400 dark:text-ink-500">
                           No logs found for {viewerStaffFilter || branchLabel} in this date range.
                         </td>
                       </tr>
@@ -1662,6 +1674,26 @@ export default function DashboardPage() {
                                 <span className="text-slate-400 dark:text-ink-500 italic">Not set</span>
                               )}
                             </td>
+                            {user?.canManageLogs && (
+                              <td className="py-3 px-2">
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    onClick={() => openEditOrderModal(item)}
+                                    className="p-1 text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 rounded"
+                                    title="Edit Order"
+                                  >
+                                    <Edit2 size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteLog(item.id)}
+                                    className="p-1 text-slate-400 dark:text-ink-500 hover:text-red-600 dark:hover:text-red-400 rounded"
+                                    title="Delete Log"
+                                  >
+                                    <Trash2 size={16} />
+                                  </button>
+                                </div>
+                              </td>
+                            )}
                           </tr>
                         ))
                       )

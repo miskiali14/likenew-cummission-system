@@ -26,6 +26,7 @@ export default function UsersPage() {
     role: 'SALES',
     branch: 'HQ',
     department: '',
+    canManageLogs: false,
   });
 
   const showToast = (type, message) => {
@@ -73,7 +74,7 @@ export default function UsersPage() {
     try {
       await API.post('/users', formData);
       setShowModal(false);
-      setFormData({ name: '', email: '', password: '', role: 'SALES', branch: 'HQ', department: '' });
+      setFormData({ name: '', email: '', password: '', role: 'SALES', branch: 'HQ', department: '', canManageLogs: false });
       showToast('success', 'New user created successfully!');
       fetchUsers();
     } catch (err) {
@@ -179,6 +180,11 @@ export default function UsersPage() {
                   </td>
                   <td className="p-4 text-gray-500 dark:text-ink-400">
                     {u.role === 'VIEWER' ? (u.department || 'Both') : '—'}
+                    {u.role === 'VIEWER' && u.canManageLogs && (
+                      <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                        Full access
+                      </span>
+                    )}
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1">
@@ -294,6 +300,20 @@ export default function UsersPage() {
                     <option value="IRONING">Ironing only</option>
                   </select>
                 </div>
+              )}
+
+              {formData.role === 'VIEWER' && (
+                <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-ink-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.canManageLogs}
+                    onChange={(e) => setFormData({ ...formData, canManageLogs: e.target.checked })}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="font-semibold">Full access</span> — this Viewer can also register, edit and delete logs (not just view them)
+                  </span>
+                </label>
               )}
 
               <div className="flex justify-end gap-2 pt-2">

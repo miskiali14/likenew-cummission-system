@@ -4,25 +4,38 @@ import { requireAuth } from '@/lib/auth';
 import { ROLE_DEPARTMENT_MAP } from '@/lib/branch';
 import { todayStr } from '@/lib/date';
 
-// Register a new log — Admin, Sales, QC. Sales/QC can only register orders
-// dated today; Admin may backdate (e.g. entering missed paperwork).
+// Register a new log — Admin, Sales, QC, and a bespoke "full access" Viewer
+// (canManageLogs). Sales/QC/that Viewer can only register orders dated
+// today; Admin may backdate (e.g. entering missed paperwork).
 export async function POST(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
   try {
+    if (user.role === 'VIEWER' && !user.canManageLogs) {
+      return NextResponse.json({ message: 'You do not have permission to register logs' }, { status: 403 });
+    }
+
     const body = await request.json();
     const { orderId, quantity, shift, durationMinutes, employeeId, registrarId } = body;
     const role = user.role;
 
     const date = role === 'ADMIN' ? body.date || todayStr() : todayStr();
-    // A cross-branch Sales/QC user (branch = null, sees/works both KM5 and
-    // HQ) must say which branch this specific order belongs to; everyone
-    // else is locked to their own assigned branch regardless of body.branch.
+    // A cross-branch Sales/QC/Viewer user (branch = null, works both KM5
+    // and HQ) must say which branch this specific order belongs to;
+    // everyone else is locked to their own assigned branch regardless of
+    // body.branch.
     const branch = role === 'ADMIN' ? (body.branch || 'HQ') : (user.branch || body.branch);
-    const department = role === 'ADMIN' ? body.department : ROLE_DEPARTMENT_MAP[role];
-    const registrarRole = role === 'ADMIN' ? body.registrarRole : role;
+    // A department-less (both) Viewer must say which department too — a
+    // department-scoped Viewer, Sales or QC is locked to theirs.
+    const department =
+      role === 'ADMIN' ? body.department : role === 'VIEWER' ? (user.department || body.department) : ROLE_DEPARTMENT_MAP[role];
+    // Registrars are recorded under the role that normally does this job
+    // (Sales for Washing, QC for Ironing) — a write-enabled Viewer is
+    // "standing in" for that role, not a role registrars are created under.
+    const registrarRole =
+      role === 'ADMIN' ? body.registrarRole : role === 'VIEWER' ? (department === 'IRONING' ? 'QUALITY_CONTROL' : 'SALES') : role;
 
     if (!branch || !['HQ', 'KM5'].includes(branch)) {
       return NextResponse.json({ message: 'Please select a branch (HQ or KM5)' }, { status: 400 });
