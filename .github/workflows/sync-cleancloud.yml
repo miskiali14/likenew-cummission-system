@@ -22,6 +22,6 @@ jobs:
           # copy-paste artifact in GitHub's secret UI) before it goes into
           # the URL — a raw newline there breaks curl with "URL malformed".
           CLEAN_SECRET=$(printf '%s' "$FEEDBACK_API_SECRET" | tr -d '[:space:]')
-          curl -sf "https://www.haadlinks.com/api/cron/sync-cleancloud?secret=${CLEAN_SECRET}&windowSeconds=1800" \
+          curl -sf "https://commission.likenew.so/api/cron/sync-cleancloud?secret=${CLEAN_SECRET}&windowSeconds=1800" \
             -o response.json -w "HTTP %{http_code}\n"
           cat response.json
