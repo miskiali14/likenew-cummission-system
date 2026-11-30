@@ -7,12 +7,18 @@ import { verifyWebhookSignature } from '@/lib/bilyeeti';
 /*
  * bilyeeti's "Card Check URL" (POS integrations -> Connections -> Edit).
  * Sent in the background every time a new card is made (e.g. from the
- * join QR), before the card is finalized. We never assign our own card
- * number (external_card_number stays null), but the response-mapping
- * feature lets us set the card's *opening points* once, at creation time
- * — which is how a brand-new bilyeeti card ends up showing the
- * customer's real CleanCloud balance immediately, without depending on
- * the (currently broken) /api/public/pos/v1/events push.
+ * join QR), before the card is finalized. The response-mapping feature
+ * lets us set the card's *opening points* once, at creation time — which
+ * is how a brand-new bilyeeti card ends up showing the customer's real
+ * CleanCloud balance immediately, without depending on the (currently
+ * broken) /api/public/pos/v1/events push.
+ *
+ * external_card_number: set to our CleanCloud customer ID when matched,
+ * the same value sendSaleEvent() sends as `external_id` for this same
+ * customer's sale events (see lib/bilyeeti.js) — one consistent external
+ * reference across both integration points, not a physical card number
+ * (CleanCloud has no such thing; bilyeeti still assigns its own card
+ * number/QR independently of this field).
  *
  * Signed with the *connection* secret (BILYEETI_API_SECRET) — the same
  * one used for sales events — not the outbound-webhook secret.
@@ -77,5 +83,5 @@ export async function POST(request) {
     data: { type: 'card_check', status: 'OK', message: `delivery=${deliveryId} phone=${phone} matched points=${points}` },
   });
 
-  return NextResponse.json({ external_card_number: null, points });
+  return NextResponse.json({ external_card_number: match.cleanCloudId, points });
 }
