@@ -6,7 +6,7 @@ import prisma from '@/lib/prisma';
  * Method: POST
  *
  * Ku dar URL-kan CleanCloud dashboard-ka qaybta Webhooks/Integrations:
- *   https://www.haadlinks.com/api/whatsapp/cleancloud-webhook?secret=<FEEDBACK_API_SECRET>
+ *   https://commission.likenew.so/api/whatsapp/cleancloud-webhook?secret=<FEEDBACK_API_SECRET>
  *
  * Marka order-ku isbeddelo ilaa "Completed", si toos ah ayuu macmiilka
  * WhatsApp ugu diraa weydiinta feedback-ka (1-5).
