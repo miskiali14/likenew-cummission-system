@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { normalizePhone } from '@/lib/phone';
-import { addCustomer } from '@/lib/cleancloud';
+import { addCustomer, getCustomer } from '@/lib/cleancloud';
 
 /*
  * Public: given a phone + email, return the matching CleanCloud customer's
@@ -20,12 +20,22 @@ import { addCustomer } from '@/lib/cleancloud';
  *
  * addCustomer confirmed live (see lib/cleancloud.js): customerTel must be
  * digits only, no "+" — normalizePhone's output format already matches.
+ *
+ * Response also includes `qr`: CleanCloud's own opaque QR token for this
+ * customer — the exact string the Likenew App's "My Account" QR shows,
+ * confirmed by decoding a real screenshot and matching it against a live
+ * getCustomer call.
+ *
+ * Protected by a shared secret (CUSTOMER_API_SECRET) — this endpoint can
+ * both read customer data and create real CleanCloud customers, so it
+ * isn't left open like the read-only public endpoints. Callers send it as
+ * header `x-api-secret`.
  */
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, x-api-secret',
 };
 
 export async function OPTIONS() {
@@ -33,6 +43,14 @@ export async function OPTIONS() {
 }
 
 export async function POST(request) {
+  const expectedSecret = process.env.CUSTOMER_API_SECRET;
+  if (!expectedSecret) {
+    return NextResponse.json({ ok: false, error: 'CUSTOMER_API_SECRET not configured' }, { status: 500, headers: CORS_HEADERS });
+  }
+  if (request.headers.get('x-api-secret') !== expectedSecret) {
+    return NextResponse.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401, headers: CORS_HEADERS });
+  }
+
   let body;
   try {
     body = await request.json();
@@ -51,17 +69,21 @@ export async function POST(request) {
     return NextResponse.json({ ok: false, error: 'MISSING_EMAIL' }, { status: 400, headers: CORS_HEADERS });
   }
 
-  const cached = await prisma.cleanCloudCustomer.findUnique({ where: { phone } });
-  if (cached) {
-    return NextResponse.json(
-      { ok: true, found: true, created: false, customerID: cached.cleanCloudId },
-      { headers: CORS_HEADERS }
-    );
-  }
-
   const token = process.env.CLEANCLOUD_API_TOKEN;
   if (!token) {
     return NextResponse.json({ ok: false, error: 'CLEANCLOUD_API_TOKEN not configured' }, { status: 500, headers: CORS_HEADERS });
+  }
+
+  const cached = await prisma.cleanCloudCustomer.findUnique({ where: { phone } });
+  if (cached) {
+    // getCustomer's `qr` field is the same code shown in the Likenew App's
+    // "My Account" QR — a CleanCloud-generated opaque token, confirmed
+    // live, not something we can construct ourselves.
+    const live = await getCustomer(token, cached.cleanCloudId);
+    return NextResponse.json(
+      { ok: true, found: true, created: false, customerID: cached.cleanCloudId, qr: live?.qr || null },
+      { headers: CORS_HEADERS }
+    );
   }
 
   const result = await addCustomer(token, { name, email, phone });
@@ -81,8 +103,13 @@ export async function POST(request) {
     data: { type: 'customer_register', status: 'OK', message: `phone=${phone} email=${email} customerID=${newId}` },
   });
 
+  // addCustomer's own response has no `qr` field, but CleanCloud generates
+  // it immediately — confirmed live, a getCustomer right after creation
+  // already returns one.
+  const live = await getCustomer(token, newId);
+
   return NextResponse.json(
-    { ok: true, found: false, created: true, customerID: String(newId) },
+    { ok: true, found: false, created: true, customerID: String(newId), qr: live?.qr || null },
     { headers: CORS_HEADERS }
   );
 }
