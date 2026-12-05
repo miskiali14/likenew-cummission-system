@@ -105,8 +105,12 @@ export default function ReportsPage() {
       return;
     }
     setLoading(true);
-    const employeeParam = reportType === 'individual' ? `&employeeId=${selectedEmployeeId}` : '';
-    API.get(`/logs/all?dateFrom=${dateFrom}&dateTo=${dateTo}${employeeParam}`)
+    // Always fetch every staff member's logs for the range, even for the
+    // individual report — duplicate-order detection (getCommissionCountedIds)
+    // has to see the full set to catch a duplicate logged under someone
+    // else's name; filtering to just this employee here would hide that
+    // and over-count their commission.
+    API.get(`/logs/all?dateFrom=${dateFrom}&dateTo=${dateTo}`)
       .then((res) => setLogs(res.data || []))
       .catch((err) => console.error('Failed to load report data:', err))
       .finally(() => setLoading(false));
@@ -266,23 +270,31 @@ export default function ReportsPage() {
   const individual = useMemo(() => {
     if (reportType !== 'individual' || !selectedEmployee || logs.length === 0) return null;
 
+    const employeeLogs = logs.filter((l) => l.employeeId === selectedEmployeeId);
+    if (employeeLogs.length === 0) return null;
+
+    // countedIds must come from every staff member's logs, not just this
+    // employee's — otherwise a duplicate order logged under someone else's
+    // name first is invisible here, and this employee's copy wrongly counts
+    // (see the 2026-12 Qasim discrepancy: individual report $17.09 vs
+    // leaderboard $16.95 for the same person/period).
     const countedIds = getCommissionCountedIds(logs);
     const commissionFor = (log) => (countedIds.has(log.id) ? calculateOrderCommission(log.quantity, log.department) : 0);
 
-    const totalOrders = logs.length;
-    const totalPieces = logs.reduce((sum, l) => sum + l.quantity, 0);
-    const totalCommission = logs.reduce((sum, l) => sum + commissionFor(l), 0);
-    const daysWorked = new Set(logs.map((l) => l.date)).size;
+    const totalOrders = employeeLogs.length;
+    const totalPieces = employeeLogs.reduce((sum, l) => sum + l.quantity, 0);
+    const totalCommission = employeeLogs.reduce((sum, l) => sum + commissionFor(l), 0);
+    const daysWorked = new Set(employeeLogs.map((l) => l.date)).size;
     const avgPiecesPerOrder = totalOrders ? totalPieces / totalOrders : 0;
 
-    const minutesLogged = logs.filter((l) => l.durationMinutes != null);
+    const minutesLogged = employeeLogs.filter((l) => l.durationMinutes != null);
     const totalMinutes = minutesLogged.reduce((s, l) => s + l.durationMinutes, 0);
     const hasMinutes = minutesLogged.length > 0;
     const piecesPerMinute = hasMinutes && totalMinutes > 0 ? totalPieces / totalMinutes : null;
 
     const allDates = enumerateDates(dateFrom, dateTo);
     const dateMap = new Map(allDates.map((d) => [d, { orders: 0, pieces: 0, minutes: 0, hasMinutes: false }]));
-    for (const log of logs) {
+    for (const log of employeeLogs) {
       if (!dateMap.has(log.date)) dateMap.set(log.date, { orders: 0, pieces: 0, minutes: 0, hasMinutes: false });
       const d = dateMap.get(log.date);
       d.orders += 1;
@@ -296,7 +308,7 @@ export default function ReportsPage() {
     const missingDates = dailyRows.filter(([, v]) => v.orders === 0).map(([d]) => d);
 
     const shiftMap = new Map();
-    for (const log of logs) {
+    for (const log of employeeLogs) {
       const label = log.shift === 'SHIFT_2' ? 'Shift 2' : 'Shift 1';
       if (!shiftMap.has(label)) shiftMap.set(label, { orders: 0, pieces: 0 });
       const s = shiftMap.get(label);
@@ -305,11 +317,16 @@ export default function ReportsPage() {
     }
     const shiftRows = [...shiftMap.entries()].map(([label, v]) => ({ label, ...v }));
 
-    const bandMap = new Map(DISPLAY_BANDS.map((b) => [b, { orders: 0, pieces: 0 }]));
-    for (const log of logs) {
+    // orders/pieces count every log (matching the leaderboard's columns,
+    // which also count a duplicate's volume) — only countedOrders feeds the
+    // commission math, since a duplicate still did the physical work but
+    // doesn't get paid twice for it.
+    const bandMap = new Map(DISPLAY_BANDS.map((b) => [b, { orders: 0, pieces: 0, countedOrders: 0 }]));
+    for (const log of employeeLogs) {
       const b = bandMap.get(displayBandFor(log.quantity));
       b.orders += 1;
       b.pieces += log.quantity;
+      if (countedIds.has(log.id)) b.countedOrders += 1;
     }
     const bandRows = DISPLAY_BANDS.map((b) => {
       const v = bandMap.get(b);
@@ -320,14 +337,14 @@ export default function ReportsPage() {
         pieces: v.pieces,
         avg: v.orders ? v.pieces / v.orders : 0,
         rate,
-        commission: v.orders * rate,
+        commission: v.countedOrders * rate,
       };
     });
 
-    const bigOrders = logs.filter((l) => l.quantity >= 11);
+    const bigOrders = employeeLogs.filter((l) => l.quantity >= 11);
     const bigOrdersPieces = bigOrders.reduce((s, l) => s + l.quantity, 0);
 
-    const register = [...logs].sort((a, b) => {
+    const register = [...employeeLogs].sort((a, b) => {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
       return new Date(a.createdAt) - new Date(b.createdAt);
     });
