@@ -10,12 +10,18 @@ import { sendSaleEvent, verifyWebhookSignature } from '@/lib/bilyeeti';
  * (we never create bilyeeti customers ourselves; see lib/bilyeeti.js).
  *
  * On either event: normalize the phone, upsert a BilyeetiMember, try to
- * match a CleanCloudCustomer by phone. If matched, push their current
- * points as a delta right away (status -> MATCHED) so the card shows the
- * right balance the moment it's issued, instead of waiting for their next
- * order. If not matched, mark NOT_FOUND so staff can fix it from the
- * dashboard (e.g. the number differs between CleanCloud and what they
- * typed into bilyeeti).
+ * match a CleanCloudCustomer by phone. If not matched, mark NOT_FOUND so
+ * staff can fix it from the dashboard (e.g. the number differs between
+ * CleanCloud and what they typed into bilyeeti).
+ *
+ * If matched AND this is a brand-new member (their first card), we do NOT
+ * push a points delta here — bilyeeti's own "Card check" call
+ * (app/api/public/bilyeeti-card-check/route.js) already set their opening
+ * balance synchronously while the card was being created. Both events fire
+ * for the same signup, so pushing here too double-credits them (confirmed
+ * live: a customer with 84 CleanCloud points ended up with 168 on their
+ * card). Only an already-existing member (a later card.issued, or a retry)
+ * gets a delta push here, for any points earned since their last push.
  *
  * Signed with bilyeeti's *webhook* secret (BILYEETI_WEBHOOK_SECRET) — a
  * different secret than the POS connection's (BILYEETI_API_SECRET), per
@@ -71,6 +77,8 @@ export async function POST(request) {
   }
 
   const match = await prisma.cleanCloudCustomer.findUnique({ where: { phone } });
+  const existingMember = await prisma.bilyeetiMember.findUnique({ where: { phone } });
+  const isNewMember = !existingMember;
 
   const member = await prisma.bilyeetiMember.upsert({
     where: { phone },
@@ -90,7 +98,11 @@ export async function POST(request) {
   });
 
   let pushed = { ok: false, reason: 'no_match' };
-  if (match) {
+  if (match && isNewMember) {
+    // Opening balance for this card was already set by the card_check
+    // call — nothing to push here, or we'd double-credit it.
+    pushed = { ok: true, reason: 'opening_balance_handled_by_card_check' };
+  } else if (match) {
     // The cached `points` field can be stale (e.g. never refreshed since
     // the historical import, which only carried phone/name across) — fetch
     // CleanCloud's live balance before deciding what the delta even is.
