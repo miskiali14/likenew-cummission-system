@@ -246,6 +246,17 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
             </>
           )}
 
+          {/* ================= REPORTS VIEWER (bespoke: Financial + Print Reports) ================= */}
+          {userRole === 'REPORTS_VIEWER' && (
+            <>
+              <div className="text-xs font-semibold text-slate-500 uppercase px-3 py-1 flex items-center gap-1.5">
+                <BarChart3 size={14} /> Reports
+              </div>
+              <NavLink href="/dashboard/financial-report" icon={Wallet} label="Financial Report" isActive={isActive('/dashboard/financial-report')} />
+              <NavLink href="/dashboard/reports" icon={Printer} label="Print Reports" isActive={isActive('/dashboard/reports')} />
+            </>
+          )}
+
           {/* ================= QUALITY CONTROL ================= */}
           {userRole === 'QUALITY_CONTROL' && (
             <>

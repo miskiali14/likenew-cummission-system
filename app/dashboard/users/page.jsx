@@ -7,7 +7,7 @@ import { Loader2, UserPlus, Trash2, Shield, Building, AlertCircle, CheckCircle2,
 
 // Roles that can be scoped to a single branch OR left unscoped ("All
 // Branches" -> branch = null), working/viewing both KM5 and HQ combined.
-const CROSS_BRANCH_ROLES = ['VIEWER', 'SALES', 'QUALITY_CONTROL'];
+const CROSS_BRANCH_ROLES = ['VIEWER', 'SALES', 'QUALITY_CONTROL', 'REPORTS_VIEWER'];
 
 export default function UsersPage() {
   const router = useRouter();
@@ -265,6 +265,7 @@ export default function UsersPage() {
                     <option value="CALL_CENTER">CALL CENTER</option>
                     <option value="CUSTOMER_OPS">CUSTOMER OPS (Items + Complaints + Dead Stock)</option>
                     <option value="RECRUITER">RECRUITER (Job Applications)</option>
+                    <option value="REPORTS_VIEWER">REPORTS VIEWER (Financial + Print Reports)</option>
                     <option value="VIEWER">VIEWER (read-only)</option>
                   </select>
                 </div>

@@ -495,6 +495,13 @@ export default function DashboardPage() {
           return;
         }
 
+        // Reports Viewer (bespoke role) has no washing/ironing logs either —
+        // their entire job lives on Financial Report and Print Reports.
+        if (parsedUser.role === 'REPORTS_VIEWER') {
+          router.push('/dashboard/financial-report');
+          return;
+        }
+
         setUser(parsedUser);
 
         if (parsedUser.role !== 'ADMIN') {

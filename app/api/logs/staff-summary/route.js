@@ -6,15 +6,15 @@ import { todayStr } from '@/lib/date';
 import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
 
-// Staff Summary Controller — Admin, Sales, QC, Viewer. Sales/QC can only ever
-// see today's report. Viewer and Admin can both pick a single date or a date
-// range (e.g. the 1st through the 20th of a month); Viewer defaults to today
-// when no range is given.
+// Staff Summary Controller — Admin, Sales, QC, Viewer, Reports Viewer.
+// Sales/QC can only ever see today's report. Viewer, Reports Viewer and Admin
+// can all pick a single date or a date range (e.g. the 1st through the 20th
+// of a month); Viewer defaults to today when no range is given.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'REPORTS_VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
-  const canPickDate = user.role === 'ADMIN' || user.role === 'VIEWER';
+  const canPickDate = user.role === 'ADMIN' || user.role === 'VIEWER' || user.role === 'REPORTS_VIEWER';
 
   try {
     const { searchParams } = new URL(request.url);

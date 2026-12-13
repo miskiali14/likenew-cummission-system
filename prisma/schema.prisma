@@ -22,6 +22,10 @@ enum Role {
   // intake) — a bespoke role, same reasoning as CUSTOMER_OPS, rather than
   // widening ADMIN's access for everyone who just needs to review resumes.
   RECRUITER
+  // Full access to exactly two areas: Financial Report and Print Reports —
+  // same reasoning as CUSTOMER_OPS/RECRUITER. Sees both branches (HQ + KM5)
+  // and can filter between them, the same way ADMIN does on those two pages.
+  REPORTS_VIEWER
 }
 
 enum Department {

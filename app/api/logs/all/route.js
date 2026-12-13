@@ -3,9 +3,9 @@ import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
 import { resolveBranch } from '@/lib/branch';
 
-// Admin All Logs Controller (/api/logs/all) — ADMIN only
+// Admin All Logs Controller (/api/logs/all) — ADMIN and REPORTS_VIEWER
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN']);
+  const auth = requireAuth(request, ['ADMIN', 'REPORTS_VIEWER']);
   if (auth.response) return auth.response;
 
   try {

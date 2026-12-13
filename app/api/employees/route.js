@@ -5,7 +5,7 @@ import { requireAuth } from '@/lib/auth';
 // Fetch Employees (Admin: all/filterable; SALES/QC/Viewer: their own branch
 // only — or, for a cross-branch one, whichever branch the client asks for)
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'REPORTS_VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
