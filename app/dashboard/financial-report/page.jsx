@@ -13,7 +13,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import { Loader2, Inbox, DollarSign, Calendar, Download, TrendingUp, Package, X, User } from 'lucide-react';
+import { Loader2, Inbox, DollarSign, Calendar, Download, TrendingUp, Package, X, User, Printer } from 'lucide-react';
 import { calculateOrderCommission } from '@/lib/commission';
 import { findDuplicateOrderKeys, getCommissionCountedIds } from '@/lib/duplicates';
 
@@ -221,15 +221,32 @@ export default function FinancialReportPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <style>{`
+        @media print {
+          aside, .no-print { display: none !important; }
+          main { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+          body { background: #fff !important; }
+          table { break-inside: auto; }
+          tr { break-inside: avoid; }
+          h2 { break-after: avoid; }
+        }
+      `}</style>
+
+      <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Financial Report</h1>
           <p className="text-sm text-gray-500 dark:text-ink-400">Commission earned across branches, departments, and staff</p>
         </div>
+        <button
+          onClick={() => window.print()}
+          className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-4 py-2 text-sm font-medium transition"
+        >
+          <Printer size={16} /> Print / Save as PDF
+        </button>
       </div>
 
       {/* Filters */}
-      <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-4 shadow-sm flex flex-wrap items-center gap-3">
+      <div className="no-print bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-4 shadow-sm flex flex-wrap items-center gap-3">
         <select
           value={branch}
           onChange={(e) => setBranch(e.target.value)}
@@ -450,7 +467,7 @@ export default function FinancialReportPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="no-print flex flex-wrap items-center gap-3">
           <select
             value={personalEmployeeId}
             onChange={(e) => setPersonalEmployeeId(e.target.value)}
