@@ -28,7 +28,6 @@ import {
   Star,
   LogOut,
   FileText,
-  KeyRound,
 } from 'lucide-react';
 
 function NavLink({ href, icon: Icon, label, isActive, onClose, indent }) {
@@ -285,14 +284,6 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
           <div className="text-sm font-semibold truncate">{user?.fullName || 'User'}</div>
           <div className="text-xs text-brand-300 capitalize truncate">{user?.role} — {user?.branch || 'HQ'}</div>
         </div>
-        <Link
-          href="/dashboard/change-password"
-          onClick={onClose}
-          title="Change Password"
-          className="shrink-0 p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition"
-        >
-          <KeyRound size={18} />
-        </Link>
         <button
           onClick={handleLogout}
           title="Logout"
