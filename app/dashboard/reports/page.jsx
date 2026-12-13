@@ -64,6 +64,7 @@ export default function ReportsPage() {
   const [reportType, setReportType] = useState('weekly'); // 'weekly' | 'individual'
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [branch, setBranch] = useState('All');
   const [employees, setEmployees] = useState([]);
   const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
   const [logs, setLogs] = useState([]);
@@ -98,6 +99,17 @@ export default function ReportsPage() {
 
   const selectedEmployee = employees.find((e) => e.id === selectedEmployeeId);
 
+  // Switching the branch filter can orphan the currently-selected staff
+  // member (they belong to the other branch) — clear the pick right in the
+  // handler rather than leave a stale selection the dropdown can't show.
+  const handleBranchChange = (nextBranch) => {
+    setBranch(nextBranch);
+    const current = employees.find((e) => e.id === selectedEmployeeId);
+    if (current && nextBranch !== 'All' && current.branch !== nextBranch) {
+      setSelectedEmployeeId('');
+    }
+  };
+
   useEffect(() => {
     if (!dateFrom || !dateTo) return;
     if (reportType === 'individual' && !selectedEmployeeId) {
@@ -109,12 +121,15 @@ export default function ReportsPage() {
     // individual report — duplicate-order detection (getCommissionCountedIds)
     // has to see the full set to catch a duplicate logged under someone
     // else's name; filtering to just this employee here would hide that
-    // and over-count their commission.
-    API.get(`/logs/all?dateFrom=${dateFrom}&dateTo=${dateTo}`)
+    // and over-count their commission. Filtering by branch is safe (a
+    // duplicate's key already includes branch, so it never spans two), so
+    // the branch filter is applied here, server-side.
+    const branchParam = branch === 'All' ? '' : branch;
+    API.get(`/logs/all?dateFrom=${dateFrom}&dateTo=${dateTo}&branch=${branchParam}`)
       .then((res) => setLogs(res.data || []))
       .catch((err) => console.error('Failed to load report data:', err))
       .finally(() => setLoading(false));
-  }, [reportType, dateFrom, dateTo, selectedEmployeeId]);
+  }, [reportType, dateFrom, dateTo, branch, selectedEmployeeId]);
 
   const dateRangeLabel = dateFrom && dateTo
     ? `${formatDateShort(dateFrom)} – ${formatDateShort(dateTo)} ${new Date(dateTo + 'T00:00:00Z').getUTCFullYear()}`
@@ -411,6 +426,16 @@ export default function ReportsPage() {
           </button>
         </div>
 
+        <select
+          value={branch}
+          onChange={(e) => handleBranchChange(e.target.value)}
+          className="border border-slate-200 dark:border-ink-600 bg-slate-50 dark:bg-ink-700 text-sm font-medium text-slate-700 dark:text-ink-200 rounded-xl p-2 focus:outline-none cursor-pointer"
+        >
+          <option value="All">All Branches</option>
+          <option value="HQ">HQ</option>
+          <option value="KM5">KM5</option>
+        </select>
+
         {reportType === 'individual' && (
           <select
             value={selectedEmployeeId}
@@ -418,11 +443,13 @@ export default function ReportsPage() {
             className="border border-slate-200 dark:border-ink-600 bg-slate-50 dark:bg-ink-700 text-sm font-medium text-slate-700 dark:text-ink-200 rounded-xl p-2.5 focus:outline-none cursor-pointer min-w-[220px]"
           >
             <option value="">Select a staff member...</option>
-            {employees.map((emp) => (
-              <option key={emp.id} value={emp.id}>
-                {emp.name} — {emp.branch} · {emp.department === 'IRONING' ? 'Ironing' : 'Washing'}
-              </option>
-            ))}
+            {employees
+              .filter((emp) => branch === 'All' || emp.branch === branch)
+              .map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name} — {emp.branch} · {emp.department === 'IRONING' ? 'Ironing' : 'Washing'}
+                </option>
+              ))}
           </select>
         )}
 
@@ -482,7 +509,7 @@ export default function ReportsPage() {
             <p className="text-xs font-bold tracking-wide text-slate-500 uppercase">Likenew Smart Laundry</p>
             <h1 className="text-2xl font-bold mt-1">Weekly Operations Overview</h1>
             <p className="text-sm text-slate-500 italic mt-1">
-              Management summary — all staff, both branches — {dateRangeLabel}
+              Management summary — all staff, {branch === 'All' ? 'both branches' : `${branch} branch`} — {dateRangeLabel}
             </p>
           </div>
 
