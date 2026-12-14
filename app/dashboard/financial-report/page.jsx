@@ -102,6 +102,8 @@ export default function FinancialReportPage() {
       .catch((err) => console.error('Failed to load employees:', err));
   }, []);
 
+  const isAllStaffSelected = personalEmployeeId === 'ALL';
+
   useEffect(() => {
     if (!personalEmployeeId) {
       setPersonalLogs([]);
@@ -109,20 +111,27 @@ export default function FinancialReportPage() {
       return;
     }
     setPersonalLoading(true);
+    const employeeParam = isAllStaffSelected ? '' : `&employeeId=${personalEmployeeId}`;
     API.get(
-      `/logs/all?employeeId=${personalEmployeeId}&dateFrom=${personalDateFrom || ''}&dateTo=${personalDateTo || ''}`
+      `/logs/all?dateFrom=${personalDateFrom || ''}&dateTo=${personalDateTo || ''}${employeeParam}`
     )
-      .then((res) => setPersonalLogs(res.data || []))
+      .then((res) => {
+        setPersonalLogs(res.data || []);
+        // "All Staff" already covers every order in range — it IS the
+        // duplicate-detection context, no second fetch needed.
+        if (isAllStaffSelected) setPersonalContextLogs(res.data || []);
+      })
       .catch((err) => console.error('Failed to load personal report:', err))
       .finally(() => setPersonalLoading(false));
-  }, [personalEmployeeId, personalDateFrom, personalDateTo]);
+  }, [personalEmployeeId, isAllStaffSelected, personalDateFrom, personalDateTo]);
 
-  const selectedEmployee = employees.find((e) => e.id === personalEmployeeId);
+  const selectedEmployee = isAllStaffSelected ? null : employees.find((e) => e.id === personalEmployeeId);
 
   // Fetch every order in the same branch & department (all staff) so
   // duplicates can be detected even when the other side was registered by a
-  // different staff member.
+  // different staff member. Not needed for "All Staff" — handled above.
   useEffect(() => {
+    if (isAllStaffSelected) return;
     if (!selectedEmployee) {
       setPersonalContextLogs([]);
       return;
@@ -132,7 +141,7 @@ export default function FinancialReportPage() {
     )
       .then((res) => setPersonalContextLogs(res.data || []))
       .catch((err) => console.error('Failed to load duplicate context:', err));
-  }, [selectedEmployee, personalDateFrom, personalDateTo]);
+  }, [selectedEmployee, isAllStaffSelected, personalDateFrom, personalDateTo]);
 
   // Duplicate orders (same orderId/department/branch, whoever registered
   // them) only earn commission once, on whichever entry came first — decided
@@ -474,6 +483,7 @@ export default function FinancialReportPage() {
             className="border border-slate-200 dark:border-ink-600 bg-slate-50 dark:bg-ink-700 text-sm font-medium text-slate-700 dark:text-ink-200 rounded-xl p-2.5 focus:outline-none cursor-pointer min-w-[220px]"
           >
             <option value="">Select a staff member...</option>
+            <option value="ALL">All Staff (All Orders)</option>
             {employees.map((emp) => (
               <option key={emp.id} value={emp.id}>
                 {emp.name} — {emp.branch} · {emp.department === 'IRONING' ? 'Ironing' : 'Washing'}
@@ -517,9 +527,10 @@ export default function FinancialReportPage() {
             <button
               onClick={() =>
                 exportToCSV(
-                  `${selectedEmployee?.name || 'staff'}-report-${personalDateRangeLabel}.csv`,
+                  `${isAllStaffSelected ? 'all-staff' : (selectedEmployee?.name || 'staff')}-report-${personalDateRangeLabel}.csv`,
                   personalLogs.map((log) => ({
                     OrderID: log.orderId,
+                    StaffName: log.staffName,
                     Date: log.date,
                     Branch: log.branch,
                     Department: log.department,
@@ -554,7 +565,7 @@ export default function FinancialReportPage() {
         ) : personalLogs.length === 0 ? (
           <div className="py-10 flex flex-col items-center gap-2 text-slate-400 dark:text-ink-500 text-sm">
             <Inbox size={28} className="text-slate-300 dark:text-ink-600" />
-            No orders found for {selectedEmployee?.name} in this date range.
+            No orders found for {isAllStaffSelected ? 'any staff' : selectedEmployee?.name} in this date range.
           </div>
         ) : (
           <>
@@ -584,6 +595,8 @@ export default function FinancialReportPage() {
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase bg-slate-50/70 dark:bg-ink-700/40">
                     <th className="py-3 px-3">Order ID</th>
+                    {isAllStaffSelected && <th className="py-3 px-3">Staff</th>}
+                    {isAllStaffSelected && <th className="py-3 px-3">Branch</th>}
                     <th className="py-3 px-3">Date</th>
                     <th className="py-3 px-3">Department</th>
                     <th className="py-3 px-3 text-right">Quantity</th>
@@ -612,6 +625,8 @@ export default function FinancialReportPage() {
                           );
                         })()}
                       </td>
+                      {isAllStaffSelected && <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{log.staffName}</td>}
+                      {isAllStaffSelected && <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{log.branch}</td>}
                       <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{log.date}</td>
                       <td className="py-3 px-3">
                         <span
@@ -644,7 +659,7 @@ export default function FinancialReportPage() {
                 </tbody>
                 <tfoot className="bg-slate-100/80 dark:bg-ink-700/60 font-bold border-t border-slate-300 dark:border-ink-600">
                   <tr>
-                    <td colSpan={3} className="py-3 px-3 text-slate-800 dark:text-white">Overall Total:</td>
+                    <td colSpan={isAllStaffSelected ? 5 : 3} className="py-3 px-3 text-slate-800 dark:text-white">Overall Total:</td>
                     <td className="py-3 px-3 text-right text-emerald-700 dark:text-emerald-400">{personalTotals.items} Pcs</td>
                     <td className="py-3 px-3 text-right"></td>
                     <td className="py-3 px-3 text-right text-amber-800 dark:text-amber-400">${personalTotals.commission.toFixed(2)}</td>
