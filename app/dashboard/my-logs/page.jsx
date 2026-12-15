@@ -13,7 +13,6 @@ export default function MyLogsPage() {
   const [orderId, setOrderId] = useState('');
   const [quantity, setQuantity] = useState('');
   const [shift, setShift] = useState('SHIFT_1');
-  const [durationMinutes, setDurationMinutes] = useState('');
   const [isSplitOrder, setIsSplitOrder] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -60,10 +59,9 @@ export default function MyLogsPage() {
     setError('');
     setSubmitting(true);
     try {
-      await API.post('/logs', { orderId, quantity, shift, durationMinutes: durationMinutes || undefined, isSplitOrder });
+      await API.post('/logs', { orderId, quantity, shift, isSplitOrder });
       setOrderId('');
       setQuantity('');
-      setDurationMinutes('');
       setIsSplitOrder(false);
       fetchRequests();
     } catch (err) {
@@ -96,7 +94,7 @@ export default function MyLogsPage() {
         {error && (
           <div className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">{error}</div>
         )}
-        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">1. Order ID</label>
             <input
@@ -130,17 +128,7 @@ export default function MyLogsPage() {
               <option value="SHIFT_2">SHIFT 2</option>
             </select>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">4. Duration (Min) — optional</label>
-            <input
-              type="number"
-              placeholder="Leave blank if not known yet"
-              value={durationMinutes}
-              onChange={(e) => setDurationMinutes(e.target.value)}
-              className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-            />
-          </div>
-          <div className="sm:col-span-2 lg:col-span-4">
+          <div className="sm:col-span-3">
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -151,7 +139,7 @@ export default function MyLogsPage() {
               This is a Split Order (shared with another staff member) — it won&apos;t earn commission
             </label>
           </div>
-          <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+          <div className="sm:col-span-3 flex justify-end">
             <button
               type="submit"
               disabled={submitting}

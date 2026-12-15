@@ -71,8 +71,10 @@ export default function WashingOrderPage() {
 
   // This account's own report — fetches every log in its branch/department
   // scope, same as Branch Overview does, then narrows it down client-side to
-  // just the ones this page itself created (no Registrar — see
-  // app/api/logs/route.js — and recorded under this account's own name).
+  // just the ones this page itself created (isWashingOrderEntry — see
+  // app/api/logs/route.js — and recorded under this account's own name;
+  // an Approver-approved STAFF request also has no registrarId, so that
+  // alone isn't a safe filter here).
   const fetchOwnLogs = useCallback(async () => {
     if (!user) return;
     setReportLoading(true);
@@ -91,7 +93,7 @@ export default function WashingOrderPage() {
         const res = await API.get(`${endpoint}?branch=${branchParam}${dateParams}`);
         combined = res.data || [];
       }
-      setOwnLogs(combined.filter((log) => !log.registrarId && log.assignedBy === user.fullName));
+      setOwnLogs(combined.filter((log) => log.isWashingOrderEntry));
     } catch (err) {
       console.error('Failed to load own report:', err);
     } finally {

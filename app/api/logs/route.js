@@ -25,9 +25,10 @@ export async function POST(request) {
 
     // STAFF submits their own request — no Employee/Registrar/branch/
     // department pickers, since all of that is implied by their own
-    // account. It starts PENDING: invisible to every report/commission
-    // query until a Sales/QC user approves it (see
-    // app/api/logs/[id]/approve/route.js).
+    // account. No Duration either — the Approver sets that in the approve
+    // popup (see app/api/logs/[id]/approve/route.js), not the staff member.
+    // It starts PENDING: invisible to every report/commission query until a
+    // Sales/QC user approves it.
     if (role === 'STAFF') {
       const employee = await prisma.employee.findUnique({ where: { id: user.employeeId } });
       if (!employee) {
@@ -44,10 +45,7 @@ export async function POST(request) {
           shift,
           staffName: employee.name,
           employeeId: employee.id,
-          durationMinutes:
-            durationMinutes === undefined || durationMinutes === null || durationMinutes === ''
-              ? null
-              : Number(durationMinutes),
+          durationMinutes: null,
           department: employee.department,
           branch: employee.branch,
           status: 'PENDING',
@@ -144,6 +142,7 @@ export async function POST(request) {
         branch,
         status: 'APPROVED',
         isSplitOrder: Boolean(isSplitOrder),
+        isWashingOrderEntry: role === 'VIEWER',
       },
     });
 

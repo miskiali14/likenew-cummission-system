@@ -57,7 +57,7 @@ export async function GET(request) {
         durationMinutes: true,
         createdAt: true,
         isSplitOrder: true,
-        registrarId: true,
+        isWashingOrderEntry: true,
       },
     });
 

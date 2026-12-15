@@ -675,7 +675,7 @@ export default function FinancialReportPage() {
                             title={
                               log.isSplitOrder
                                 ? 'Split order — commission not counted'
-                                : !log.registrarId
+                                : log.isWashingOrderEntry
                                   ? 'Washing Order entry — no commission'
                                   : 'Duplicate order — commission not counted'
                             }

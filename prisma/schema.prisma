@@ -230,6 +230,11 @@ model Log {
   quantity        Int
   date            String     // YYYY-MM-DD
   shift           Shift
+  // Null until a STAFF request is approved — a STAFF member doesn't enter
+  // their own Duration; the Approver sets it in the approve popup (see
+  // app/api/logs/[id]/approve/route.js), so every APPROVED log always has
+  // one (every other creation path already sets it directly, optionally,
+  // at creation).
   durationMinutes Int?
   department      Department
   branch          String
@@ -239,6 +244,14 @@ model Log {
   // quantity/order totals in reports, but never earns commission. See
   // getCommissionCountedIds in lib/duplicates.js.
   isSplitOrder    Boolean    @default(false)
+  // Set only by a "full access" Viewer's own Washing Order page (see
+  // app/dashboard/washing-order/page.jsx) — a standalone pieces-per-day
+  // tracker, not a paid Registrar entry. Never earns commission and never
+  // duplicate-matched against any other log, even a STAFF request approved
+  // under the Approver's own name (registrarId is null there too, but that
+  // IS a real, commission-earning order — this flag is what tells the two
+  // apart). See duplicateKey in lib/duplicates.js.
+  isWashingOrderEntry Boolean @default(false)
 
   assignedBy      String     // Legacy free-text fallback (pre-Registrar-link records)
   staffName       String     // Legacy free-text fallback (pre-Employee-link records)

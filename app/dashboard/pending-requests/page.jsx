@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer } from 'lucide-react';
 import { findDuplicateOrderKeys } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -17,6 +17,11 @@ export default function PendingRequestsPage() {
   const [todaysLogs, setTodaysLogs] = useState([]);
   const [staffSummary, setStaffSummary] = useState([]);
   const [reportLoading, setReportLoading] = useState(true);
+
+  // The request currently open in the Approve popup — null when closed.
+  const [approvingRequest, setApprovingRequest] = useState(null);
+  const [approveDuration, setApproveDuration] = useState('');
+  const [approving, setApproving] = useState(false);
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -86,12 +91,22 @@ export default function PendingRequestsPage() {
     );
   }, [todaysLogs]);
 
-  const handleApprove = async (requestId) => {
+  const openApprovePopup = (req) => {
+    setApprovingRequest(req);
+    setApproveDuration('');
+  };
+
+  const confirmApprove = async () => {
+    if (approveDuration === '' || Number(approveDuration) < 0) return;
+    setApproving(true);
     try {
-      await API.patch(`/logs/${requestId}/approve`);
+      await API.patch(`/logs/${approvingRequest.id}/approve`, { durationMinutes: approveDuration });
+      setApprovingRequest(null);
       fetchRequests();
     } catch (err) {
       alert(err.response?.data?.message || 'An error occurred while approving this request');
+    } finally {
+      setApproving(false);
     }
   };
 
@@ -163,7 +178,7 @@ export default function PendingRequestsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => handleApprove(req.id)}
+                    onClick={() => openApprovePopup(req)}
                     className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 text-xs font-semibold transition"
                   >
                     <Check size={14} /> Approve
@@ -280,6 +295,59 @@ export default function PendingRequestsPage() {
           subtitle="How everyone in your branch is performing today"
           showBranchColumn={false}
         />
+      )}
+
+      {/* APPROVE POPUP — Duration is set here by the Approver, not the
+          staff member (see app/api/logs/route.js); "Approved" stays
+          disabled until it's filled in. */}
+      {approvingRequest && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-ink-800 rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-100 dark:border-emerald-800">
+                <Check size={18} />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-slate-800 dark:text-white">Approve #{approvingRequest.orderId}</h2>
+                <p className="text-xs text-slate-500 dark:text-ink-400">
+                  {approvingRequest.employee?.name || approvingRequest.staffName} · {approvingRequest.quantity} Pcs
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">
+                <Timer size={13} /> Duration (Min)
+              </label>
+              <input
+                autoFocus
+                type="number"
+                min="0"
+                placeholder="E.g. 20"
+                value={approveDuration}
+                onChange={(e) => setApproveDuration(e.target.value)}
+                className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setApprovingRequest(null)}
+                className="px-4 py-2 text-sm font-semibold text-slate-600 dark:text-ink-300 hover:bg-slate-100 dark:hover:bg-ink-700 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmApprove}
+                disabled={approveDuration === '' || Number(approveDuration) < 0 || approving}
+                className="flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Check size={16} />
+                <span>{approving ? 'Approving...' : 'Approved'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );
