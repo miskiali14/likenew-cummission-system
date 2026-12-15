@@ -18,6 +18,8 @@ export async function GET(request) {
         branch: true,
         department: true,
         canManageLogs: true,
+        employeeId: true,
+        employee: { select: { name: true } },
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
@@ -39,7 +41,7 @@ export async function POST(request) {
   if (auth.response) return auth.response;
 
   try {
-    const { name, email, password, role, branch, department, canManageLogs } = await request.json();
+    const { name, email, password, role, branch, department, canManageLogs, employeeId } = await request.json();
 
     if (!name || !email || !password) {
       return NextResponse.json(
@@ -48,9 +50,41 @@ export async function POST(request) {
       );
     }
 
+    if (role === 'STAFF' && !employeeId) {
+      return NextResponse.json(
+        { message: 'Please select which employee this login belongs to' },
+        { status: 400 }
+      );
+    }
+
+    if (role === 'APPROVER' && !['WASHING', 'IRONING'].includes(department)) {
+      return NextResponse.json(
+        { message: "Please select which department's requests this Approver reviews" },
+        { status: 400 }
+      );
+    }
+
     const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
       return NextResponse.json({ message: 'This email is already in use' }, { status: 400 });
+    }
+
+    // STAFF's branch/department are whatever their linked Employee's are —
+    // not chosen directly, so a staff login can never submit work under a
+    // branch/department other than their own.
+    let staffEmployee = null;
+    if (role === 'STAFF') {
+      staffEmployee = await prisma.employee.findUnique({ where: { id: employeeId } });
+      if (!staffEmployee) {
+        return NextResponse.json({ message: 'Employee not found' }, { status: 404 });
+      }
+      const alreadyLinked = await prisma.user.findUnique({ where: { employeeId } });
+      if (alreadyLinked) {
+        return NextResponse.json(
+          { message: 'This employee already has a STAFF login' },
+          { status: 400 }
+        );
+      }
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -63,6 +97,8 @@ export async function POST(request) {
     const resolvedBranch =
       role === 'ADMIN'
         ? null
+        : role === 'STAFF'
+        ? staffEmployee.branch
         : crossBranchCapableRoles.includes(role) && (!branch || branch === 'All')
         ? null
         : branch || 'HQ';
@@ -74,8 +110,16 @@ export async function POST(request) {
         password: hashedPassword,
         role: role || 'SALES',
         branch: resolvedBranch,
-        department: role === 'VIEWER' && department ? department : null,
+        department:
+          role === 'VIEWER' && department
+            ? department
+            : role === 'STAFF'
+            ? staffEmployee.department
+            : role === 'APPROVER'
+            ? department
+            : null,
         canManageLogs: role === 'VIEWER' ? !!canManageLogs : false,
+        employeeId: role === 'STAFF' ? employeeId : null,
       },
       select: {
         id: true,
@@ -85,6 +129,7 @@ export async function POST(request) {
         branch: true,
         department: true,
         canManageLogs: true,
+        employeeId: true,
       },
     });
 

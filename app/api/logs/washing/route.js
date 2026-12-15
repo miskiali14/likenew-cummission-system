@@ -4,11 +4,12 @@ import { requireAuth } from '@/lib/auth';
 import { resolveBranch } from '@/lib/branch';
 import { todayStr } from '@/lib/date';
 
-// Washing Logs — Sales, Viewer & Admin. Sales only ever sees today's orders.
-// Viewer can pick a date range (defaults to today); Admin sees full history
-// here too (they also have "All Registered Logs" for that).
+// Washing Logs — Sales, Viewer, APPROVER (washing-scoped, read-only) &
+// Admin. Sales/APPROVER only ever see today's orders. Viewer can pick a
+// date range (defaults to today); Admin sees full history here too (they
+// also have "All Registered Logs" for that).
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'VIEWER', 'APPROVER']);
   if (auth.response) return auth.response;
 
   try {
@@ -18,13 +19,19 @@ export async function GET(request) {
         { status: 403 }
       );
     }
+    if (auth.user.role === 'APPROVER' && auth.user.department !== 'WASHING') {
+      return NextResponse.json(
+        { message: 'You do not have permission to view this department' },
+        { status: 403 }
+      );
+    }
 
     const { searchParams } = new URL(request.url);
     const branch = resolveBranch(auth.user, searchParams);
-    const whereClause = { department: 'WASHING' };
+    const whereClause = { department: 'WASHING', status: 'APPROVED' };
     if (branch) whereClause.branch = branch;
 
-    if (auth.user.role === 'SALES') {
+    if (auth.user.role === 'SALES' || auth.user.role === 'APPROVER') {
       whereClause.date = todayStr();
     } else if (auth.user.role === 'VIEWER' || auth.user.role === 'ADMIN') {
       const dateFrom = searchParams.get('dateFrom');

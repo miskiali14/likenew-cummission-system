@@ -1,0 +1,224 @@
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import API from '@/lib/api';
+import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split } from 'lucide-react';
+
+export default function MyLogsPage() {
+  const router = useRouter();
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  const [orderId, setOrderId] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [shift, setShift] = useState('SHIFT_1');
+  const [durationMinutes, setDurationMinutes] = useState('');
+  const [isSplitOrder, setIsSplitOrder] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const storedToken = localStorage.getItem('token');
+    const storedUser = localStorage.getItem('user');
+    if (!storedToken) {
+      router.push('/login');
+      return;
+    }
+    if (storedUser) {
+      const parsedUser = JSON.parse(storedUser);
+      if (parsedUser.role !== 'STAFF') {
+        router.push('/dashboard');
+        return;
+      }
+      setUser(parsedUser);
+    }
+    setAuthLoading(false);
+  }, [router]);
+
+  const fetchRequests = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await API.get('/logs/my-requests');
+      setRequests(res.data || []);
+    } catch (err) {
+      console.error('Failed to load my requests:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) fetchRequests();
+  }, [user, fetchRequests]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      await API.post('/logs', { orderId, quantity, shift, durationMinutes: durationMinutes || undefined, isSplitOrder });
+      setOrderId('');
+      setQuantity('');
+      setDurationMinutes('');
+      setIsSplitOrder(false);
+      fetchRequests();
+    } catch (err) {
+      setError(err.response?.data?.message || 'An error occurred while submitting your request');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500">
+        <Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" />
+        <span className="text-sm font-medium">Loading...</span>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-800 dark:text-white">My Logs</h1>
+        <p className="text-sm text-gray-500 dark:text-ink-400">
+          Submit your order as a request — it counts once Sales/QC approves it.
+        </p>
+      </div>
+
+      <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
+        <h2 className="text-sm font-bold text-slate-700 dark:text-ink-200 mb-4">Submit New Order</h2>
+        {error && (
+          <div className="mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">{error}</div>
+        )}
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">1. Order ID</label>
+            <input
+              type="number"
+              required
+              placeholder="E.g. 1024"
+              value={orderId}
+              onChange={(e) => setOrderId(e.target.value)}
+              className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">2. Quantity</label>
+            <input
+              type="number"
+              required
+              placeholder="E.g. 12"
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">3. Shift</label>
+            <select
+              value={shift}
+              onChange={(e) => setShift(e.target.value)}
+              className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+            >
+              <option value="SHIFT_1">SHIFT 1</option>
+              <option value="SHIFT_2">SHIFT 2</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">4. Duration (Min) — optional</label>
+            <input
+              type="number"
+              placeholder="Leave blank if not known yet"
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(e.target.value)}
+              className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+            />
+          </div>
+          <div className="sm:col-span-2 lg:col-span-4">
+            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isSplitOrder}
+                onChange={(e) => setIsSplitOrder(e.target.checked)}
+                className="rounded border-slate-300 dark:border-ink-600 text-brand-600 focus:ring-brand-500"
+              />
+              This is a Split Order (shared with another staff member) — it won&apos;t earn commission
+            </label>
+          </div>
+          <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="flex items-center gap-2 px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50"
+            >
+              <Send size={16} />
+              <span>{submitting ? 'Submitting...' : 'Submit Request'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
+        <h2 className="text-sm font-bold text-slate-700 dark:text-ink-200">My Requests</h2>
+        {loading ? (
+          <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading...</span></div>
+        ) : requests.length === 0 ? (
+          <div className="py-10 flex flex-col items-center gap-2 text-slate-400 dark:text-ink-500 text-sm">
+            <Inbox size={28} className="text-slate-300 dark:text-ink-600" />
+            No requests submitted yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-ink-700">
+            <table className="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase bg-slate-50/70 dark:bg-ink-700/40">
+                  <th className="py-3 px-3">Order ID</th>
+                  <th className="py-3 px-3">Date</th>
+                  <th className="py-3 px-3 text-right">Quantity</th>
+                  <th className="py-3 px-3 text-right">Duration</th>
+                  <th className="py-3 px-3">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {requests.map((req) => (
+                  <tr key={req.id} className="border-b border-slate-100 dark:border-ink-700">
+                    <td className="py-3 px-3 font-extrabold text-slate-900 dark:text-white">
+                      #{req.orderId}
+                      {req.isSplitOrder && (
+                        <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200 align-middle">
+                          <Split size={10} /> Split
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{req.date}</td>
+                    <td className="py-3 px-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">{req.quantity} Pcs</td>
+                    <td className="py-3 px-3 text-right text-slate-600 dark:text-ink-300">
+                      {req.durationMinutes != null ? `${req.durationMinutes} Min` : '—'}
+                    </td>
+                    <td className="py-3 px-3">
+                      {req.status === 'PENDING' ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">
+                          <Hourglass size={12} /> Pending
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-md bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
+                          <CheckCircle2 size={12} /> Approved
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

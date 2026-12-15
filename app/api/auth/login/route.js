@@ -35,6 +35,7 @@ export async function POST(request) {
         department: user.department,
         canManageLogs: user.canManageLogs,
         fullName: user.fullName,
+        employeeId: user.employeeId,
       },
       process.env.JWT_SECRET || 'supersecretkey',
       { expiresIn: '1d' }
@@ -51,6 +52,7 @@ export async function POST(request) {
         branch: user.branch,
         department: user.department,
         canManageLogs: user.canManageLogs,
+        employeeId: user.employeeId,
       },
     });
   } catch (error) {

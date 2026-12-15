@@ -27,7 +27,11 @@ export default function UsersPage() {
     branch: 'HQ',
     department: '',
     canManageLogs: false,
+    employeeId: '',
   });
+  // Every employee, unfiltered — used only to pick which one a new STAFF
+  // login belongs to.
+  const [employees, setEmployees] = useState([]);
 
   const showToast = (type, message) => {
     setNotification({ type, message });
@@ -51,6 +55,9 @@ export default function UsersPage() {
     }
 
     fetchUsers();
+    API.get('/employees')
+      .then((res) => setEmployees(res.data || []))
+      .catch((err) => console.error('Failed to load employees:', err));
   }, [router]);
 
   const fetchUsers = async () => {
@@ -74,7 +81,7 @@ export default function UsersPage() {
     try {
       await API.post('/users', formData);
       setShowModal(false);
-      setFormData({ name: '', email: '', password: '', role: 'SALES', branch: 'HQ', department: '', canManageLogs: false });
+      setFormData({ name: '', email: '', password: '', role: 'SALES', branch: 'HQ', department: '', canManageLogs: false, employeeId: '' });
       showToast('success', 'New user created successfully!');
       fetchUsers();
     } catch (err) {
@@ -179,11 +186,18 @@ export default function UsersPage() {
                     </span>
                   </td>
                   <td className="p-4 text-gray-500 dark:text-ink-400">
-                    {u.role === 'VIEWER' ? (u.department || 'Both') : '—'}
+                    {u.role === 'VIEWER'
+                      ? (u.department || 'Both')
+                      : u.role === 'STAFF' || u.role === 'APPROVER'
+                      ? (u.department === 'IRONING' ? 'Ironing' : 'Washing')
+                      : '—'}
                     {u.role === 'VIEWER' && u.canManageLogs && (
                       <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800">
                         Full access
                       </span>
+                    )}
+                    {u.role === 'STAFF' && u.employee?.name && (
+                      <span className="block text-[11px] text-slate-400 dark:text-ink-500 mt-0.5">Linked to: {u.employee.name}</span>
                     )}
                   </td>
                   <td className="p-4 text-right">
@@ -266,11 +280,13 @@ export default function UsersPage() {
                     <option value="CUSTOMER_OPS">CUSTOMER OPS (Items + Complaints + Dead Stock)</option>
                     <option value="RECRUITER">RECRUITER (Job Applications)</option>
                     <option value="REPORTS_VIEWER">REPORTS VIEWER (Financial + Print Reports)</option>
+                    <option value="STAFF">STAFF (submits own logs for approval)</option>
+                    <option value="APPROVER">APPROVER (reviews staff requests)</option>
                     <option value="VIEWER">VIEWER (read-only)</option>
                   </select>
                 </div>
 
-                {formData.role !== 'ADMIN' && (
+                {formData.role !== 'ADMIN' && formData.role !== 'STAFF' && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
                     <select
@@ -288,6 +304,28 @@ export default function UsersPage() {
                 )}
               </div>
 
+              {formData.role === 'STAFF' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Which employee is this?</label>
+                  <select
+                    required
+                    value={formData.employeeId}
+                    onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="">Select an employee...</option>
+                    {employees
+                      .filter((emp) => !users.some((u) => u.role === 'STAFF' && u.employeeId === emp.id))
+                      .map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.name} — {emp.branch} · {emp.department === 'IRONING' ? 'Ironing' : 'Washing'}
+                        </option>
+                      ))}
+                  </select>
+                  <p className="text-xs text-slate-400 dark:text-ink-500 mt-1">Branch and department are taken from this employee — not chosen directly.</p>
+                </div>
+              )}
+
               {formData.role === 'VIEWER' && (
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Department Access</label>
@@ -299,6 +337,22 @@ export default function UsersPage() {
                     <option value="">Both (Washing &amp; Ironing)</option>
                     <option value="WASHING">Washing only</option>
                     <option value="IRONING">Ironing only</option>
+                  </select>
+                </div>
+              )}
+
+              {formData.role === 'APPROVER' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Which department&apos;s requests?</label>
+                  <select
+                    required
+                    value={formData.department}
+                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="">Select a department...</option>
+                    <option value="WASHING">Washing</option>
+                    <option value="IRONING">Ironing</option>
                   </select>
                 </div>
               )}

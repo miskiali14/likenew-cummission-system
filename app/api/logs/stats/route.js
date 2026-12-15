@@ -16,7 +16,7 @@ export async function GET(request) {
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
 
-    const whereClause = {};
+    const whereClause = { status: 'APPROVED' };
     if (branch) whereClause.branch = branch;
     if (dateFrom || dateTo) {
       whereClause.date = {};
@@ -30,7 +30,7 @@ export async function GET(request) {
       prisma.log.count({ where: whereClause }),
       prisma.log.findMany({
         where: whereClause,
-        select: { id: true, orderId: true, quantity: true, department: true, branch: true, createdAt: true },
+        select: { id: true, orderId: true, quantity: true, department: true, branch: true, createdAt: true, isSplitOrder: true, registrarId: true },
       }),
     ]);
 

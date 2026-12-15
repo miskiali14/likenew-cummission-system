@@ -6,12 +6,13 @@ import { todayStr } from '@/lib/date';
 import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
 
-// Staff Summary Controller — Admin, Sales, QC, Viewer, Reports Viewer.
-// Sales/QC can only ever see today's report. Viewer, Reports Viewer and Admin
-// can all pick a single date or a date range (e.g. the 1st through the 20th
-// of a month); Viewer defaults to today when no range is given.
+// Staff Summary Controller — Admin, Sales, QC, Viewer, Reports Viewer,
+// APPROVER (read-only, their own department). Sales/QC/APPROVER can only
+// ever see today's report. Viewer, Reports Viewer and Admin can all pick a
+// single date or a date range (e.g. the 1st through the 20th of a month);
+// Viewer defaults to today when no range is given.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'REPORTS_VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'REPORTS_VIEWER', 'APPROVER']);
   if (auth.response) return auth.response;
   const user = auth.user;
   const canPickDate = user.role === 'ADMIN' || user.role === 'VIEWER' || user.role === 'REPORTS_VIEWER';
@@ -19,15 +20,17 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const branch = resolveBranch(user, searchParams);
-    // A department-scoped Viewer is forced to their assigned department,
-    // regardless of what the client requests.
+    // A department-scoped Viewer/Approver is forced to their assigned
+    // department, regardless of what the client requests.
     const department =
-      user.role === 'VIEWER' && user.department ? user.department : searchParams.get('department');
+      (user.role === 'VIEWER' || user.role === 'APPROVER') && user.department
+        ? user.department
+        : searchParams.get('department');
     const date = canPickDate ? searchParams.get('date') : todayStr();
     const dateFrom = canPickDate ? searchParams.get('dateFrom') : null;
     const dateTo = canPickDate ? searchParams.get('dateTo') : null;
 
-    const whereClause = {};
+    const whereClause = { status: 'APPROVED' };
     if (branch) whereClause.branch = branch;
     if (department && department !== 'All') whereClause.department = department;
     if (dateFrom || dateTo) {
@@ -53,6 +56,8 @@ export async function GET(request) {
         quantity: true,
         durationMinutes: true,
         createdAt: true,
+        isSplitOrder: true,
+        registrarId: true,
       },
     });
 

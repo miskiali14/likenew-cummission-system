@@ -28,6 +28,7 @@ import {
   Star,
   LogOut,
   FileText,
+  Hourglass,
 } from 'lucide-react';
 
 function NavLink({ href, icon: Icon, label, isActive, onClose, indent }) {
@@ -140,6 +141,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
               <NavGroup storageKey="admin_reports" label="Reports">
                 <NavLink href="/dashboard/financial-report" icon={Wallet} label="Financial Report" isActive={isActive('/dashboard/financial-report')} indent />
                 <NavLink href="/dashboard/reports" icon={Printer} label="Print Reports" isActive={isActive('/dashboard/reports')} indent />
+                <NavLink href="/dashboard/pending-requests" icon={Hourglass} label="Pending Requests" isActive={isActive('/dashboard/pending-requests')} indent />
               </NavGroup>
 
               <NavGroup storageKey="admin_items" label="Customer Items">
@@ -257,6 +259,26 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
             </>
           )}
 
+          {/* ================= STAFF (bespoke: submit own logs for approval) ================= */}
+          {userRole === 'STAFF' && (
+            <>
+              <div className="text-xs font-semibold text-slate-500 uppercase px-3 py-1 flex items-center gap-1.5">
+                <ClipboardList size={14} /> My Work
+              </div>
+              <NavLink href="/dashboard/my-logs" icon={ClipboardList} label="My Logs" isActive={isActive('/dashboard/my-logs')} />
+            </>
+          )}
+
+          {/* ================= APPROVER (bespoke: review STAFF requests only) ================= */}
+          {userRole === 'APPROVER' && (
+            <>
+              <div className="text-xs font-semibold text-slate-500 uppercase px-3 py-1 flex items-center gap-1.5">
+                <Hourglass size={14} /> Approvals
+              </div>
+              <NavLink href="/dashboard/pending-requests" icon={Hourglass} label="Pending Requests" isActive={isActive('/dashboard/pending-requests')} />
+            </>
+          )}
+
           {/* ================= QUALITY CONTROL ================= */}
           {userRole === 'QUALITY_CONTROL' && (
             <>
@@ -270,6 +292,14 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
             <>
               <div className="text-xs font-semibold text-slate-500 uppercase px-3 py-1">Viewer</div>
               <NavLink href="/dashboard" icon={Eye} label="Branch Overview" isActive={isActive('/dashboard')} />
+              {user?.canManageLogs && (
+                <NavLink
+                  href="/dashboard/washing-order"
+                  icon={WashingMachine}
+                  label={`${user?.department === 'IRONING' ? 'Ironing' : 'Washing'} Order`}
+                  isActive={isActive('/dashboard/washing-order')}
+                />
+              )}
             </>
           )}
         </nav>

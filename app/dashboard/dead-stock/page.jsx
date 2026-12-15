@@ -620,7 +620,7 @@ export default function DeadStockPage() {
       {showAddCategory && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-white dark:bg-ink-800 rounded-xl shadow-xl w-full max-w-sm p-6 space-y-4">
-            <h2 className="text-xl font-bold text-gray-800 dark:text-white">Add Category</h2>
+            <h2 className="text-xl font-bold text-gray-800 dark:text-white">Add category</h2>
             <form onSubmit={handleAddCategory} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Category Name</label>
@@ -628,7 +628,7 @@ export default function DeadStockPage() {
                   type="text"
                   required
                   autoFocus
-                  placeholder="E.g. Sherwac"
+                  placeholder="E.g. buste+hunger"
                   value={newCategoryName}
                   onChange={(e) => setNewCategoryName(e.target.value)}
                   className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"

@@ -17,7 +17,7 @@ export async function GET(request) {
     const dateTo = searchParams.get('dateTo');
     const employeeId = searchParams.get('employeeId');
 
-    const whereClause = {};
+    const whereClause = { status: 'APPROVED' };
     if (branch) whereClause.branch = branch;
     if (department && department !== 'All') whereClause.department = department;
     if (employeeId) whereClause.employeeId = employeeId;

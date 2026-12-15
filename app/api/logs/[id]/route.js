@@ -26,6 +26,14 @@ export async function PATCH(request, { params }) {
     if (!existingLog) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
     }
+    // A pending STAFF request is reviewed (approved/rejected) only by
+    // APPROVER/Admin — Sales/QC/Viewer can't edit it out from under that review.
+    if (existingLog.status === 'PENDING' && user.role !== 'ADMIN') {
+      return NextResponse.json(
+        { message: 'This request is still pending review — approve or reject it instead of editing it' },
+        { status: 403 }
+      );
+    }
     if (user.role === 'VIEWER') {
       // A null branch/department means cross-branch/both-departments — skip
       // that match. Full access, any date (unlike Sales/QC below).
@@ -68,6 +76,7 @@ export async function PATCH(request, { params }) {
           ? null
           : Number(body.durationMinutes);
     }
+    if (body.isSplitOrder !== undefined) data.isSplitOrder = Boolean(body.isSplitOrder);
 
     if (body.employeeId !== undefined && body.employeeId !== existingLog.employeeId) {
       const employee = await prisma.employee.findUnique({ where: { id: body.employeeId } });
@@ -95,9 +104,11 @@ export async function PATCH(request, { params }) {
 // Delete Log — Admin can delete any log, any date (corrects mistaken
 // entries). A "full access" Viewer (canManageLogs) can delete any log in
 // their own branch/department (null = both), any date. Sales/QC can only
-// delete logs in their own branch that were registered today.
+// delete logs in their own branch that were registered today. APPROVER
+// deletes a PENDING request in their own branch/department — this is how
+// rejecting a STAFF request works.
 export async function DELETE(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'APPROVER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -113,7 +124,23 @@ export async function DELETE(request, { params }) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
     }
 
-    if (user.role === 'VIEWER') {
+    // Only APPROVER/Admin can reject (delete) a pending request — Sales/QC/
+    // Viewer's delete button is for their own already-approved mistakes.
+    if (existingLog.status === 'PENDING' && user.role !== 'ADMIN' && user.role !== 'APPROVER') {
+      return NextResponse.json(
+        { message: 'Only an Approver can reject a pending request' },
+        { status: 403 }
+      );
+    }
+
+    if (user.role === 'APPROVER') {
+      if (existingLog.branch !== user.branch || existingLog.department !== user.department) {
+        return NextResponse.json(
+          { message: 'You do not have permission to delete this log' },
+          { status: 403 }
+        );
+      }
+    } else if (user.role === 'VIEWER') {
       if (user.branch && existingLog.branch !== user.branch) {
         return NextResponse.json(
           { message: 'You do not have permission to delete this log' },

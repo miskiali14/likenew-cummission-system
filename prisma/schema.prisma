@@ -26,6 +26,18 @@ enum Role {
   // same reasoning as CUSTOMER_OPS/RECRUITER. Sees both branches (HQ + KM5)
   // and can filter between them, the same way ADMIN does on those two pages.
   REPORTS_VIEWER
+  // A real laundry worker's own login (linked 1:1 to their Employee row via
+  // employeeId), letting them submit their own order as a request — it
+  // starts as a PENDING Log, invisible to reports/commission until an
+  // APPROVER reviews it. See LogStatus below.
+  STAFF
+  // Reviews STAFF requests for one branch + one department (branch and
+  // department fields, same shape as a Sales/QC account) — a dedicated
+  // role so approving isn't mixed into the shared, multi-purpose Sales/QC
+  // login. Replaces Sales/QC's old approve ability entirely: Pending
+  // Requests, plus read-only visibility into their own department's
+  // today-only logs and Staff Summary Report. No manual log entry.
+  APPROVER
 }
 
 enum Department {
@@ -161,11 +173,17 @@ model User {
   password      String
   role          Role
   branch        String?     // HQ or KM5 (null for Admin, or a cross-branch Viewer/Sales/QC)
-  department    Department? // VIEWER only: scopes them to one department. Null = both.
+  // VIEWER: scopes them to one department (null = both). APPROVER: always
+  // required — which department's requests this account reviews.
+  department    Department?
   // VIEWER only: a bespoke "full access" Viewer who can also create, edit
   // and delete logs (not just read) — see app/api/logs/route.js and
   // app/api/logs/[id]/route.js. Ignored for every other role.
   canManageLogs Boolean     @default(false)
+  // STAFF only: the one Employee row this login belongs to — @unique so no
+  // two STAFF logins can ever point at the same worker.
+  employeeId    String?     @unique
+  employee      Employee?   @relation(fields: [employeeId], references: [id])
   status        UserStatus  @default(ACTIVE)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
@@ -180,6 +198,7 @@ model Employee {
   createdAt  DateTime   @default(now())
 
   logs       Log[]
+  staffUser  User?
 }
 
 // The person (Sales or QC staff) who personally registered a Log — distinct from
@@ -196,6 +215,15 @@ model Registrar {
   logs      Log[]
 }
 
+// PENDING = submitted by a STAFF user themselves, not yet reviewed — kept
+// out of every report/commission query until a Sales/QC user approves it.
+// APPROVED = counted normally (the default — every Admin/Sales/QC/Viewer
+// manual entry has always behaved this way, before this status existed).
+enum LogStatus {
+  PENDING
+  APPROVED
+}
+
 model Log {
   id              String     @id @default(uuid())
   orderId         Int
@@ -205,6 +233,12 @@ model Log {
   durationMinutes Int?
   department      Department
   branch          String
+  status          LogStatus  @default(APPROVED)
+  // An order split/shared across more than one staff member (each logs
+  // their own portion under the same orderId) — still counted toward
+  // quantity/order totals in reports, but never earns commission. See
+  // getCommissionCountedIds in lib/duplicates.js.
+  isSplitOrder    Boolean    @default(false)
 
   assignedBy      String     // Legacy free-text fallback (pre-Registrar-link records)
   staffName       String     // Legacy free-text fallback (pre-Employee-link records)

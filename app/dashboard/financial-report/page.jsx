@@ -53,6 +53,9 @@ export default function FinancialReportPage() {
   // order-by-order breakdown, downloadable on its own.
   const [employees, setEmployees] = useState([]);
   const [personalEmployeeId, setPersonalEmployeeId] = useState('');
+  // Only meaningful when "All Staff" is selected — an individual employee's
+  // branch is already fixed by their own record.
+  const [personalBranch, setPersonalBranch] = useState('All');
   const [personalDateFrom, setPersonalDateFrom] = useState('');
   const [personalDateTo, setPersonalDateTo] = useState('');
   const [personalLogs, setPersonalLogs] = useState([]);
@@ -112,8 +115,9 @@ export default function FinancialReportPage() {
     }
     setPersonalLoading(true);
     const employeeParam = isAllStaffSelected ? '' : `&employeeId=${personalEmployeeId}`;
+    const branchParam = isAllStaffSelected && personalBranch !== 'All' ? `&branch=${personalBranch}` : '';
     API.get(
-      `/logs/all?dateFrom=${personalDateFrom || ''}&dateTo=${personalDateTo || ''}${employeeParam}`
+      `/logs/all?dateFrom=${personalDateFrom || ''}&dateTo=${personalDateTo || ''}${employeeParam}${branchParam}`
     )
       .then((res) => {
         setPersonalLogs(res.data || []);
@@ -123,7 +127,7 @@ export default function FinancialReportPage() {
       })
       .catch((err) => console.error('Failed to load personal report:', err))
       .finally(() => setPersonalLoading(false));
-  }, [personalEmployeeId, isAllStaffSelected, personalDateFrom, personalDateTo]);
+  }, [personalEmployeeId, isAllStaffSelected, personalBranch, personalDateFrom, personalDateTo]);
 
   const selectedEmployee = isAllStaffSelected ? null : employees.find((e) => e.id === personalEmployeeId);
 
@@ -491,6 +495,18 @@ export default function FinancialReportPage() {
             ))}
           </select>
 
+          {isAllStaffSelected && (
+            <select
+              value={personalBranch}
+              onChange={(e) => setPersonalBranch(e.target.value)}
+              className="border border-slate-200 dark:border-ink-600 bg-slate-50 dark:bg-ink-700 text-sm font-medium text-slate-700 dark:text-ink-200 rounded-xl p-2.5 focus:outline-none cursor-pointer"
+            >
+              <option value="All">All Branches</option>
+              <option value="HQ">HQ Branch</option>
+              <option value="KM5">KM5 Branch</option>
+            </select>
+          )}
+
           <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
             <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
             <div className="flex items-center gap-1.5">
@@ -624,6 +640,11 @@ export default function FinancialReportPage() {
                             </span>
                           );
                         })()}
+                        {log.isSplitOrder && (
+                          <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 align-middle">
+                            Split
+                          </span>
+                        )}
                       </td>
                       {isAllStaffSelected && <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{log.staffName}</td>}
                       {isAllStaffSelected && <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{log.branch}</td>}
@@ -649,7 +670,16 @@ export default function FinancialReportPage() {
                             ${calculateOrderCommission(log.quantity, log.department).toFixed(2)}
                           </span>
                         ) : (
-                          <span className="font-bold text-slate-400 dark:text-ink-500" title="Duplicate order — commission not counted">
+                          <span
+                            className="font-bold text-slate-400 dark:text-ink-500"
+                            title={
+                              log.isSplitOrder
+                                ? 'Split order — commission not counted'
+                                : !log.registrarId
+                                  ? 'Washing Order entry — no commission'
+                                  : 'Duplicate order — commission not counted'
+                            }
+                          >
                             $0.00
                           </span>
                         )}

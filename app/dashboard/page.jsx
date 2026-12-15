@@ -4,7 +4,9 @@ import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '../../lib/api';
 import { findDuplicateOrderKeys } from '../../lib/duplicates';
+import { exportToCSV, groupLogsByStaff, groupLogsByDate } from '../../lib/logsDisplay';
 import ThemeToggle from '../../components/ThemeToggle';
+import StaffSummaryReport from '../../components/StaffSummaryReport';
 import {
   BarChart,
   Bar,
@@ -35,7 +37,8 @@ import {
   Download,
   Calendar,
   X,
-  Printer
+  Printer,
+  Split
 } from 'lucide-react';
 
 const BRANCHES = [
@@ -44,341 +47,6 @@ const BRANCHES = [
   { id: 'KM5', name: 'KM5 Branch' },
 ];
 
-const getInitials = (name) => {
-  if (!name) return '?';
-  const parts = name.trim().split(/\s+/);
-  return parts.length === 1
-    ? parts[0].slice(0, 2).toUpperCase()
-    : (parts[0][0] + parts[1][0]).toUpperCase();
-};
-
-// Exports an array of flat objects to a downloaded CSV file.
-const exportToCSV = (filename, rows) => {
-  if (!rows || rows.length === 0) return;
-
-  const headers = Object.keys(rows[0]);
-  const escapeCell = (value) => {
-    const str = String(value ?? '');
-    return /[",\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
-  };
-
-  const csvLines = [
-    headers.join(','),
-    ...rows.map((row) => headers.map((h) => escapeCell(row[h])).join(',')),
-  ];
-
-  const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-};
-
-// Groups a logs array (already sorted newest-first) by staff member, so a
-// staff name isn't repeated on every order row — each group keeps its
-// orders together under one name, ordered by that staff's most recent order.
-const groupLogsByStaff = (logsArr) => {
-  const map = new Map();
-  logsArr.forEach((log) => {
-    // Normalized (case/whitespace-insensitive) so accidental duplicate Employee
-    // records for the same person (e.g. "hassan nur" vs "Hasan Nur") still merge.
-    const key = (log.staffName || '').trim().toLowerCase();
-    if (!map.has(key)) {
-      map.set(key, { key, staffName: log.staffName.trim(), orders: [] });
-    }
-    map.get(key).orders.push(log);
-  });
-  return Array.from(map.values());
-};
-
-// Reusable Staff Work Summary / Leaderboard Report.
-// Used by ADMIN (all staff, filterable) and by SALES / QUALITY_CONTROL users
-// (scoped to their own branch & department) so everyone can see the report.
-function StaffSummaryReport({
-  staffSummary,
-  title,
-  subtitle,
-  showBranchColumn = true,
-  showChart = true,
-  dateFrom,
-  dateTo,
-  onDateFromChange,
-  onDateToChange,
-}) {
-  const hasDateRangePicker = onDateFromChange && onDateToChange;
-  const dateRangeLabel = dateFrom && dateTo && dateFrom !== dateTo
-    ? `${dateFrom}_to_${dateTo}`
-    : (dateFrom || dateTo || 'all');
-  const showCommission = staffSummary.some((s) => s.commissionEarned !== undefined);
-
-  const staffSummaryTotals = useMemo(() => {
-    return staffSummary.reduce(
-      (acc, item) => ({
-        totalItems: acc.totalItems + Number(item.totalQuantity || 0),
-        totalOrders: acc.totalOrders + Number(item.totalOrdersHandled || 0),
-        totalMinutes: acc.totalMinutes + Number(item.totalDuration || 0),
-      }),
-      { totalItems: 0, totalOrders: 0, totalMinutes: 0 }
-    );
-  }, [staffSummary]);
-
-  const rankedStaffSummary = useMemo(() => {
-    return [...staffSummary].sort(
-      (a, b) => Number(b.totalQuantity || 0) - Number(a.totalQuantity || 0)
-    );
-  }, [staffSummary]);
-
-  const maxStaffQuantity = useMemo(() => {
-    return Math.max(1, ...staffSummary.map((s) => Number(s.totalQuantity || 0)));
-  }, [staffSummary]);
-
-  return (
-    <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 dark:border-ink-700 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-gradient-to-br from-brand-50 to-brand-100 dark:from-brand-900/40 dark:to-brand-800/40 text-brand-600 dark:text-brand-300 rounded-xl border border-brand-100 dark:border-brand-700">
-            <Users size={20} />
-          </div>
-          <div>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-white">{title}</h2>
-            <p className="text-xs text-slate-500 dark:text-ink-400">{subtitle}</p>
-          </div>
-        </div>
-        {hasDateRangePicker && (
-          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
-            <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">From</span>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => onDateFromChange(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            <span className="w-3 h-px bg-slate-300 dark:bg-ink-600" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">To</span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => onDateToChange(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            {(dateFrom || dateTo) && (
-              <button
-                onClick={() => { onDateFromChange(''); onDateToChange(''); }}
-                title="Clear date range — show all dates"
-                className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
-        )}
-        {staffSummary.length > 0 && (
-          <button
-            onClick={() =>
-              exportToCSV(
-                `staff-report-${dateRangeLabel}.csv`,
-                rankedStaffSummary.map((s) => ({
-                  Rank: rankedStaffSummary.indexOf(s) + 1,
-                  StaffName: s.staffName,
-                  Department: s.department,
-                  ...(showBranchColumn ? { Branch: s.branch } : {}),
-                  TotalItems: s.totalQuantity,
-                  TotalOrders: s.totalOrdersHandled,
-                  TotalMinutes: s.totalDuration,
-                  ...(s.commissionEarned !== undefined
-                    ? { Commission: s.commissionEarned ?? '' }
-                    : {}),
-                }))
-              )
-            }
-            className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 hover:bg-slate-100 dark:hover:bg-ink-600 rounded-xl px-3.5 py-2 text-sm font-medium text-slate-700 dark:text-ink-200 transition"
-          >
-            <Download size={16} /> Export CSV
-          </button>
-        )}
-        {staffSummary.length > 0 && (
-          <div className="flex items-center gap-4 text-xs bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-4 py-2.5">
-            <span className="text-slate-500 dark:text-ink-400">
-              Team Total: <b className="text-emerald-600 dark:text-emerald-400">{staffSummaryTotals.totalItems} Pcs</b>
-            </span>
-            <span className="w-px h-4 bg-slate-200 dark:bg-ink-600" />
-            <span className="text-slate-500 dark:text-ink-400">
-              <b className="text-slate-900 dark:text-white">{staffSummaryTotals.totalOrders}</b> Orders
-            </span>
-            <span className="w-px h-4 bg-slate-200 dark:bg-ink-600" />
-            <span className="text-slate-500 dark:text-ink-400">
-              <b className="text-brand-700 dark:text-brand-300">{staffSummaryTotals.totalMinutes}</b> Min
-            </span>
-          </div>
-        )}
-      </div>
-
-      {staffSummary.length === 0 ? (
-        <div className="py-10 flex flex-col items-center gap-2 text-slate-400 dark:text-ink-500">
-          <Users size={28} className="text-slate-300 dark:text-ink-600" />
-          <p className="text-sm">No staff summary data found for this filter.</p>
-        </div>
-      ) : (
-        <>
-          {/* Top performer highlight cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {rankedStaffSummary.slice(0, 3).map((staff, idx) => {
-              const medal = ['🥇', '🥈', '🥉'][idx];
-              const ringColor = ['ring-amber-300', 'ring-slate-300', 'ring-orange-300'][idx];
-              const badgeColor = [
-                'bg-amber-100 text-amber-700 border-amber-200',
-                'bg-slate-100 text-slate-600 border-slate-200',
-                'bg-orange-100 text-orange-700 border-orange-200',
-              ][idx];
-              return (
-                <div
-                  key={idx}
-                  className={`relative rounded-2xl p-4 border border-slate-200/80 dark:border-ink-700 bg-gradient-to-br from-white to-slate-50 dark:from-ink-800 dark:to-ink-800/60 ring-1 ${ringColor} dark:ring-opacity-40 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200`}
-                >
-                  <span className={`absolute -top-2.5 -right-2.5 text-xs font-bold px-2 py-1 rounded-full border shadow-sm ${badgeColor}`}>
-                    {medal} #{idx + 1}
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
-                      {getInitials(staff.staffName)}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="font-bold text-slate-800 dark:text-white truncate">{staff.staffName}</p>
-                      <p className="text-[11px] text-slate-400 dark:text-ink-500">{staff.branch} &middot; {staff.department}</p>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex items-baseline justify-between">
-                    <span className="text-2xl font-extrabold text-slate-900 dark:text-white">{staff.totalOrdersHandled}</span>
-                    <span className="text-[11px] text-slate-400 dark:text-ink-500">orders handled</span>
-                  </div>
-                  <div className="w-full h-1.5 bg-slate-100 dark:bg-ink-700 rounded-full mt-2 overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-brand-500 to-brand-400 rounded-full"
-                      style={{ width: `${(Number(staff.totalQuantity || 0) / maxStaffQuantity) * 100}%` }}
-                    />
-                  </div>
-                  <div className="mt-3 flex items-center gap-3 text-[11px] text-slate-500 dark:text-ink-400">
-                    <span>{staff.totalQuantity} pieces</span>
-                    <span className="w-1 h-1 rounded-full bg-slate-300 dark:bg-ink-600" />
-                    <span>{staff.totalDuration} min</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Ranking Graph */}
-          {showChart && (
-            <div className="w-full h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={rankedStaffSummary} layout="vertical" margin={{ left: 12 }}>
-                  <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} />
-                  <YAxis type="category" dataKey="staffName" width={110} tick={{ fontSize: 12 }} />
-                  <Tooltip />
-                  <Bar dataKey="totalQuantity" name="Pieces Handled" fill="#6d4698" radius={[0, 8, 8, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-
-          {/* Full ranked table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-ink-700">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase bg-slate-50/70 dark:bg-ink-700/40">
-                  <th className="py-3 px-3">#</th>
-                  <th className="py-3 px-3">Staff Name</th>
-                  <th className="py-3 px-3">Department</th>
-                  {showBranchColumn && <th className="py-3 px-3">Branch</th>}
-                  <th className="py-3 px-3">Performance</th>
-                  <th className="py-3 px-3 text-right">Total Orders</th>
-                  <th className="py-3 px-3 text-right">Total Items</th>
-                  <th className="py-3 px-3 text-right">Total Minutes</th>
-                  {showCommission && <th className="py-3 px-3 text-right">Commission</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {rankedStaffSummary.map((staff, idx) => (
-                  <tr key={idx} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50/80 dark:hover:bg-ink-700/40 transition">
-                    <td className="py-3 px-3 text-slate-400 dark:text-ink-500 font-semibold">{idx + 1}</td>
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 shrink-0 rounded-full bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-100 dark:border-brand-700 flex items-center justify-center text-[10px] font-bold">
-                          {getInitials(staff.staffName)}
-                        </div>
-                        <span className="font-semibold text-slate-800 dark:text-white">{staff.staffName}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3">
-                      <span
-                        className={`px-2.5 py-1 text-xs font-semibold rounded-md ${
-                          staff.department === 'IRONING'
-                            ? 'bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
-                            : 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800'
-                        }`}
-                      >
-                        {staff.department}
-                      </span>
-                    </td>
-                    {showBranchColumn && <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{staff.branch}</td>}
-                    <td className="py-3 px-3">
-                      <div className="w-28 h-1.5 bg-slate-100 dark:bg-ink-700 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-gradient-to-r from-brand-500 to-brand-400 rounded-full"
-                          style={{ width: `${(Number(staff.totalQuantity || 0) / maxStaffQuantity) * 100}%` }}
-                        />
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-900/30 border-2 border-brand-200 dark:border-brand-700 text-brand-700 dark:text-brand-300 font-extrabold text-base">
-                        {staff.totalOrdersHandled} Orders
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 font-extrabold text-base">
-                        {staff.totalQuantity} Pcs
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right font-semibold text-brand-700 dark:text-brand-300">{staff.totalDuration} Min</td>
-                    {showCommission && (
-                      <td className="py-3 px-3 text-right font-bold text-amber-700 dark:text-amber-400">
-                        {staff.commissionEarned != null ? `$${staff.commissionEarned.toFixed(2)}` : '—'}
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="bg-slate-100/80 dark:bg-ink-700/60 font-bold border-t border-slate-300 dark:border-ink-600">
-                <tr>
-                  <td colSpan={showBranchColumn ? 5 : 4} className="py-3 px-3 text-slate-800 dark:text-white">Overall Report Total:</td>
-                  <td className="py-3 px-3 text-right text-slate-900 dark:text-white">{staffSummaryTotals.totalOrders} Orders</td>
-                  <td className="py-3 px-3 text-right text-emerald-700 dark:text-emerald-400">{staffSummaryTotals.totalItems} Pcs</td>
-                  <td className="py-3 px-3 text-right text-brand-800 dark:text-brand-300">{staffSummaryTotals.totalMinutes} Min</td>
-                  {showCommission && (
-                    <td className="py-3 px-3 text-right text-amber-800 dark:text-amber-400">
-                      $
-                      {rankedStaffSummary
-                        .reduce((sum, s) => sum + (s.commissionEarned || 0), 0)
-                        .toFixed(2)}
-                    </td>
-                  )}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
 
 export default function DashboardPage() {
   const [user, setUser] = useState(null);
@@ -502,6 +170,21 @@ export default function DashboardPage() {
           return;
         }
 
+        // Staff submit their own request on a dedicated minimal page —
+        // this Register-Log / reports dashboard doesn't apply to them.
+        if (parsedUser.role === 'STAFF') {
+          router.push('/dashboard/my-logs');
+          return;
+        }
+
+        // Approver's entire job is reviewing STAFF requests for their own
+        // branch/department — a dedicated page, separate from the shared
+        // Sales/QC login that used to do this.
+        if (parsedUser.role === 'APPROVER') {
+          router.push('/dashboard/pending-requests');
+          return;
+        }
+
         setUser(parsedUser);
 
         if (parsedUser.role !== 'ADMIN') {
@@ -529,10 +212,11 @@ export default function DashboardPage() {
   const branchLabel = user?.branch || (user?.role === 'VIEWER' ? 'KM5 & HQ' : currentBranch);
   const currentDept =
     user?.role === 'QUALITY_CONTROL' ? 'IRONING' : user?.role === 'VIEWER' ? (user?.department || 'WASHING') : 'WASHING';
-  // True for Sales/QC (who always create logs) and a bespoke "full access"
-  // Viewer (canManageLogs) — gates the Register New Log form and the
-  // Edit/Delete actions on the Viewer's own logs table.
-  const canCreateLogs = (user?.role !== 'ADMIN' && user?.role !== 'VIEWER') || (user?.role === 'VIEWER' && user?.canManageLogs);
+  // True for Sales/QC (who always create logs). A "full access" Viewer
+  // (canManageLogs) registers new orders on their own dedicated page
+  // (/dashboard/washing-order) instead — this only gates the Register New
+  // Log form here and the Employee/Registrar fetch below.
+  const canCreateLogs = user?.role !== 'ADMIN' && user?.role !== 'VIEWER';
   // Sales/QC can only edit or delete orders registered today; Admin has no such limit.
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -723,6 +407,36 @@ export default function DashboardPage() {
       { totalQuantity: 0, totalMinutes: 0 }
     );
   }, [logs]);
+
+  // Per-day breakdown (total orders / total pieces each day) for the
+  // Viewer dashboard's date-range view — respects the Staff filter too. A
+  // cross-branch Viewer (branch === null, sees both HQ & KM5) gets one row
+  // per date PER branch — otherwise HQ and KM5 totals would be silently
+  // mixed together under the same date.
+  const dailyTotals = useMemo(() => {
+    const scoped = viewerStaffFilter ? logs.filter((l) => l.staffName === viewerStaffFilter) : logs;
+    if (!user?.branch) {
+      const map = new Map();
+      scoped.forEach((log) => {
+        const key = `${log.date}|${log.branch}`;
+        if (!map.has(key)) map.set(key, { date: log.date, branch: log.branch, orders: [] });
+        map.get(key).orders.push(log);
+      });
+      return Array.from(map.values())
+        .sort((a, b) => (a.date === b.date ? a.branch.localeCompare(b.branch) : a.date < b.date ? 1 : -1))
+        .map((group) => ({
+          date: group.date,
+          branch: group.branch,
+          totalOrders: group.orders.length,
+          totalQuantity: group.orders.reduce((sum, o) => sum + Number(o.quantity || 0), 0),
+        }));
+    }
+    return groupLogsByDate(scoped).map((group) => ({
+      date: group.date,
+      totalOrders: group.orders.length,
+      totalQuantity: group.orders.reduce((sum, o) => sum + Number(o.quantity || 0), 0),
+    }));
+  }, [logs, viewerStaffFilter, user?.branch]);
 
   // Orders sharing the same orderId + department + branch — flags accidental
   // double-registration in the log tables below.
@@ -1149,6 +863,11 @@ export default function DashboardPage() {
                                   Duplicate
                                 </span>
                               )}
+                              {item.isSplitOrder && (
+                                <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200 align-middle">
+                                  <Split size={10} /> Split
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-3">
                               <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-100 dark:bg-ink-700 text-slate-700 dark:text-ink-300 border border-slate-200 dark:border-ink-600">
@@ -1233,9 +952,9 @@ export default function DashboardPage() {
           </>
         )}
 
-        {/* REGISTER NEW LOG — Sales/QC always; also a bespoke "full access"
-            Viewer (canManageLogs), who otherwise keeps the read-only Viewer
-            dashboard below rather than switching to the Sales/QC one. */}
+        {/* REGISTER NEW LOG — Sales/QC. The "full access" Viewer
+            (canManageLogs) has its own dedicated page for this instead
+            (app/dashboard/washing-order/page.jsx). */}
         {canCreateLogs && (
           <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm mb-8">
             <div className="border-b border-slate-100 dark:border-ink-700 pb-3 mb-5 flex justify-between items-center">
@@ -1259,109 +978,109 @@ export default function DashboardPage() {
               </div>
 
               <form onSubmit={handleSubmitLog} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">1. Order ID</label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="E.g. 1024"
-                    value={formData.orderId}
-                    onChange={(e) => setFormData({ ...formData, orderId: e.target.value })}
-                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                  />
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">1. Order ID</label>
+                    <input
+                      type="number"
+                      required
+                      placeholder="E.g. 1024"
+                      value={formData.orderId}
+                      onChange={(e) => setFormData({ ...formData, orderId: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">2. Quantity</label>
-                  <input
-                    type="number"
-                    required
-                    placeholder="E.g. 12"
-                    value={formData.quantity}
-                    onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
-                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                  />
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">2. Quantity</label>
+                    <input
+                      type="number"
+                      required
+                      placeholder="E.g. 12"
+                      value={formData.quantity}
+                      onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">3. Date (today only)</label>
-                  <input
-                    type="date"
-                    required
-                    disabled
-                    value={formData.date}
-                    className="w-full border border-slate-200 dark:border-ink-600 rounded-xl p-2.5 text-sm bg-slate-100 dark:bg-ink-700 text-slate-500 dark:text-ink-400 cursor-not-allowed"
-                  />
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">3. Date (today only)</label>
+                    <input
+                      type="date"
+                      required
+                      disabled
+                      value={formData.date}
+                      className="w-full border border-slate-200 dark:border-ink-600 rounded-xl p-2.5 text-sm bg-slate-100 dark:bg-ink-700 text-slate-500 dark:text-ink-400 cursor-not-allowed"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">4. Assigned By</label>
-                  <select
-                    required
-                    value={formData.registrarId}
-                    onChange={(e) => setFormData({ ...formData, registrarId: e.target.value })}
-                    className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
-                  >
-                    {registrars.length === 0 && <option value="">No one found — add one first</option>}
-                    {registrars.map((reg) => (
-                      <option key={reg.id} value={reg.id}>
-                        {reg.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">4. Assigned By</label>
+                    <select
+                      required
+                      value={formData.registrarId}
+                      onChange={(e) => setFormData({ ...formData, registrarId: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+                    >
+                      {registrars.length === 0 && <option value="">No one found — add one first</option>}
+                      {registrars.map((reg) => (
+                        <option key={reg.id} value={reg.id}>
+                          {reg.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">5. Shift</label>
-                  <select
-                    value={formData.shift}
-                    onChange={(e) => setFormData({ ...formData, shift: e.target.value })}
-                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
-                  >
-                    <option value="SHIFT_1">SHIFT 1</option>
-                    <option value="SHIFT_2">SHIFT 2</option>
-                  </select>
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">5. Shift</label>
+                    <select
+                      value={formData.shift}
+                      onChange={(e) => setFormData({ ...formData, shift: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+                    >
+                      <option value="SHIFT_1">SHIFT 1</option>
+                      <option value="SHIFT_2">SHIFT 2</option>
+                    </select>
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">6. Staff Member ({currentBranch})</label>
-                  <select
-                    required
-                    value={formData.employeeId}
-                    onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
-                    className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
-                  >
-                    {employees.length === 0 && <option value="">No employees found — add one first</option>}
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">6. Staff Member ({currentBranch})</label>
+                    <select
+                      required
+                      value={formData.employeeId}
+                      onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+                    >
+                      {employees.length === 0 && <option value="">No employees found — add one first</option>}
+                      {employees.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">7. Duration (Min) — optional</label>
-                  <input
-                    type="number"
-                    placeholder="Leave blank if not known yet"
-                    value={formData.durationMinutes}
-                    onChange={(e) => setFormData({ ...formData, durationMinutes: e.target.value })}
-                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                  />
-                </div>
+                  <div className="md:col-span-2">
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">7. Duration (Min) — optional</label>
+                    <input
+                      type="number"
+                      placeholder="Leave blank if not known yet"
+                      value={formData.durationMinutes}
+                      onChange={(e) => setFormData({ ...formData, durationMinutes: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                    />
+                  </div>
 
-                <div className="md:col-span-2 lg:col-span-4 flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50"
-                  >
-                    <Send size={16} />
-                    <span>{submitting ? 'Saving...' : 'Save Log'}</span>
-                  </button>
-                </div>
-              </form>
+                  <div className="md:col-span-2 lg:col-span-4 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={submitting}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50"
+                    >
+                      <Send size={16} />
+                      <span>{submitting ? 'Saving...' : 'Save Log'}</span>
+                    </button>
+                  </div>
+                </form>
           </div>
         )}
 
@@ -1439,6 +1158,11 @@ export default function DashboardPage() {
                               {duplicateOrderKeys.has(`${item.orderId}|${item.department}|${item.branch}`) && (
                                 <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 align-middle">
                                   Duplicate
+                                </span>
+                              )}
+                              {item.isSplitOrder && (
+                                <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200 align-middle">
+                                  <Split size={10} /> Split
                                 </span>
                               )}
                             </td>
@@ -1607,6 +1331,58 @@ export default function DashboardPage() {
               showChart={false}
             />
 
+            {/* DAILY TOTALS — one row per date in the selected range: how many
+                orders and how many pieces were handled that day. */}
+            <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
+              <h3 className="text-md font-bold text-slate-800 dark:text-white mb-4">
+                Daily Totals — {viewerStaffFilter || `${branchLabel}`} ({user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing & Ironing'})
+              </h3>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase">
+                      <th className="py-3 px-2">Date</th>
+                      {!user?.branch && <th className="py-3 px-2">Branch</th>}
+                      <th className="py-3 px-2 text-right">Total Orders</th>
+                      <th className="py-3 px-2 text-right">Total Pcs</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dailyTotals.length === 0 ? (
+                      <tr>
+                        <td colSpan={user?.branch ? 3 : 4} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                          No logs found for {viewerStaffFilter || branchLabel} in this date range.
+                        </td>
+                      </tr>
+                    ) : (
+                      dailyTotals.map((day) => (
+                        <tr key={`${day.date}|${day.branch || ''}`} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
+                          <td className="py-3 px-2 font-semibold text-slate-800 dark:text-white">{day.date}</td>
+                          {!user?.branch && (
+                            <td className="py-3 px-2">
+                              <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-100 dark:bg-ink-700 text-slate-700 dark:text-ink-300 border border-slate-200 dark:border-ink-600">
+                                {day.branch}
+                              </span>
+                            </td>
+                          )}
+                          <td className="py-3 px-2 text-right">
+                            <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-900/30 border-2 border-brand-200 dark:border-brand-700 text-brand-700 dark:text-brand-300 font-extrabold text-base">
+                              {day.totalOrders} Orders
+                            </span>
+                          </td>
+                          <td className="py-3 px-2 text-right">
+                            <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 font-extrabold text-base">
+                              {day.totalQuantity} Pcs
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
             {/* LOGS — no actions */}
             <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
               <h3 className="text-md font-bold text-slate-800 dark:text-white mb-4">
@@ -1642,6 +1418,11 @@ export default function DashboardPage() {
                               {duplicateOrderKeys.has(`${item.orderId}|${item.department}|${item.branch}`) && (
                                 <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 align-middle">
                                   Duplicate
+                                </span>
+                              )}
+                              {item.isSplitOrder && (
+                                <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200 align-middle">
+                                  <Split size={10} /> Split
                                 </span>
                               )}
                             </td>
