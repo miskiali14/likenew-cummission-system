@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2 } from 'lucide-react';
 import { findDuplicateOrderKeys } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -22,6 +22,12 @@ export default function PendingRequestsPage() {
   const [approvingRequest, setApprovingRequest] = useState(null);
   const [approveDuration, setApproveDuration] = useState('');
   const [approving, setApproving] = useState(false);
+
+  // The already-approved order currently open in the Edit modal — null when closed.
+  const [editingOrderLog, setEditingOrderLog] = useState(null);
+  const [editOrderForm, setEditOrderForm] = useState({ orderId: '', quantity: '', shift: 'SHIFT_1', employeeId: '', durationMinutes: '' });
+  const [editOrderEmployees, setEditOrderEmployees] = useState([]);
+  const [savingOrderEdit, setSavingOrderEdit] = useState(false);
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -120,6 +126,60 @@ export default function PendingRequestsPage() {
     }
   };
 
+  const openEditOrderModal = async (log) => {
+    setEditingOrderLog(log);
+    setEditOrderForm({
+      orderId: log.orderId,
+      quantity: log.quantity,
+      shift: log.shift,
+      employeeId: log.employeeId || '',
+      durationMinutes: log.durationMinutes ?? '',
+    });
+    try {
+      const res = await API.get(`/employees?branch=${log.branch}&department=${log.department}`);
+      setEditOrderEmployees(res.data || []);
+    } catch {
+      setEditOrderEmployees([]);
+    }
+  };
+
+  const closeEditOrderModal = () => {
+    setEditingOrderLog(null);
+    setEditOrderEmployees([]);
+  };
+
+  const handleSaveOrderEdit = async (e) => {
+    e.preventDefault();
+    if (!editingOrderLog) return;
+
+    setSavingOrderEdit(true);
+    try {
+      await API.patch(`/logs/${editingOrderLog.id}`, {
+        orderId: Number(editOrderForm.orderId),
+        quantity: Number(editOrderForm.quantity),
+        shift: editOrderForm.shift,
+        employeeId: editOrderForm.employeeId,
+        durationMinutes: editOrderForm.durationMinutes === '' ? null : Number(editOrderForm.durationMinutes),
+      });
+      closeEditOrderModal();
+      fetchReportData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'An error occurred while saving the order');
+    } finally {
+      setSavingOrderEdit(false);
+    }
+  };
+
+  const handleDeleteLog = async (logId) => {
+    if (!confirm('Are you sure you want to delete this order? This action cannot be undone.')) return;
+    try {
+      await API.delete(`/logs/${logId}`);
+      fetchReportData();
+    } catch (err) {
+      alert(err.response?.data?.message || 'An error occurred while deleting the order');
+    }
+  };
+
   if (authLoading) {
     return (
       <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500">
@@ -204,7 +264,7 @@ export default function PendingRequestsPage() {
           <div>
             <h2 className="text-lg font-bold text-slate-800 dark:text-white">Today&apos;s Logs</h2>
             <p className="text-xs text-slate-500 dark:text-ink-400">
-              {user?.department === 'IRONING' ? 'Ironing' : 'Washing'} orders registered today — read-only.
+              {user?.department === 'IRONING' ? 'Ironing' : 'Washing'} orders registered today — edit or delete if needed.
             </p>
           </div>
         </div>
@@ -221,12 +281,13 @@ export default function PendingRequestsPage() {
                   <th className="py-3 px-2">Qty</th>
                   <th className="py-3 px-2">Duration (Min)</th>
                   <th className="py-3 px-2">Assigned By</th>
+                  <th className="py-3 px-2">Action</th>
                 </tr>
               </thead>
               <tbody>
                 {todaysLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                    <td colSpan={6} className="text-center py-6 text-slate-400 dark:text-ink-500">
                       No logs registered today for {user?.branch} branch yet.
                     </td>
                   </tr>
@@ -268,6 +329,24 @@ export default function PendingRequestsPage() {
                           )}
                         </td>
                         <td className="py-3 px-2 text-slate-500 dark:text-ink-400">{item.assignedBy}</td>
+                        <td className="py-3 px-2">
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => openEditOrderModal(item)}
+                              className="p-1 text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 rounded"
+                              title="Edit Order"
+                            >
+                              <Edit2 size={16} />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteLog(item.id)}
+                              className="p-1 text-slate-400 dark:text-ink-500 hover:text-red-600 dark:hover:text-red-400 rounded"
+                              title="Delete Order"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     ))
                   )
@@ -279,6 +358,7 @@ export default function PendingRequestsPage() {
                     <td colSpan="2" className="py-3 px-2 text-slate-800 dark:text-white">Total ({todaysLogs.length} Orders):</td>
                     <td className="py-3 px-2 text-emerald-700">{logsTotals.totalQuantity} Pcs</td>
                     <td className="py-3 px-2 text-brand-800">{logsTotals.totalMinutes} Min</td>
+                    <td></td>
                     <td></td>
                   </tr>
                 </tfoot>
@@ -295,6 +375,99 @@ export default function PendingRequestsPage() {
           subtitle="How everyone in your branch is performing today"
           showBranchColumn={false}
         />
+      )}
+
+      {/* EDIT ORDER MODAL */}
+      {editingOrderLog && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-ink-800 rounded-xl shadow-xl w-full max-w-lg p-6 space-y-4">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-white">
+              Edit Order #{editingOrderLog.orderId}
+            </h2>
+            <form onSubmit={handleSaveOrderEdit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Order ID</label>
+                  <input
+                    type="number"
+                    required
+                    value={editOrderForm.orderId}
+                    onChange={(e) => setEditOrderForm({ ...editOrderForm, orderId: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Quantity</label>
+                  <input
+                    type="number"
+                    required
+                    value={editOrderForm.quantity}
+                    onChange={(e) => setEditOrderForm({ ...editOrderForm, quantity: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Shift</label>
+                  <select
+                    value={editOrderForm.shift}
+                    onChange={(e) => setEditOrderForm({ ...editOrderForm, shift: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  >
+                    <option value="SHIFT_1">SHIFT 1</option>
+                    <option value="SHIFT_2">SHIFT 2</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Duration (Min) — optional</label>
+                  <input
+                    type="number"
+                    placeholder="Leave blank if not known yet"
+                    value={editOrderForm.durationMinutes}
+                    onChange={(e) => setEditOrderForm({ ...editOrderForm, durationMinutes: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Staff Member</label>
+                <select
+                  required
+                  value={editOrderForm.employeeId}
+                  onChange={(e) => setEditOrderForm({ ...editOrderForm, employeeId: e.target.value })}
+                  className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+                >
+                  {editOrderEmployees.length === 0 && <option value="">Loading employees…</option>}
+                  {editOrderEmployees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={closeEditOrderModal}
+                  className="px-4 py-2 border border-slate-300 dark:border-ink-600 rounded-lg text-sm font-medium text-slate-600 dark:text-ink-300 hover:bg-slate-50 dark:hover:bg-ink-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingOrderEdit}
+                  className="px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {savingOrderEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* APPROVE POPUP — Duration is set here by the Approver, not the

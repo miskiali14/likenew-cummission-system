@@ -4,13 +4,14 @@ import { requireAuth } from '@/lib/auth';
 import { isToday } from '@/lib/date';
 
 // Update an order — Admin can edit any log, any date. A "full access"
-// Viewer (canManageLogs) can edit any log in their own branch/department
-// (null = both), any date. Sales/QC can only edit logs in their own branch
-// that were registered today. Any of orderId, quantity, shift, employeeId,
-// durationMinutes may be included; only the fields present in the body
-// are changed.
+// Viewer (canManageLogs) or an APPROVER can edit any log in their own
+// branch/department, any date (an APPROVER's branch/department are always
+// set, unlike a Viewer's, which can be null = both). Sales/QC can only edit
+// logs in their own branch that were registered today. Any of orderId,
+// quantity, shift, employeeId, durationMinutes may be included; only the
+// fields present in the body are changed.
 export async function PATCH(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'APPROVER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -27,7 +28,8 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
     }
     // A pending STAFF request is reviewed (approved/rejected) only by
-    // APPROVER/Admin — Sales/QC/Viewer can't edit it out from under that review.
+    // Admin — Sales/QC/Viewer/Approver can't edit it out from under that
+    // review (an Approver reviews it via approve/reject, not a generic edit).
     if (existingLog.status === 'PENDING' && user.role !== 'ADMIN') {
       return NextResponse.json(
         { message: 'This request is still pending review — approve or reject it instead of editing it' },
@@ -44,6 +46,13 @@ export async function PATCH(request, { params }) {
         );
       }
       if (user.department && existingLog.department !== user.department) {
+        return NextResponse.json(
+          { message: 'You do not have permission to modify this log' },
+          { status: 403 }
+        );
+      }
+    } else if (user.role === 'APPROVER') {
+      if (existingLog.branch !== user.branch || existingLog.department !== user.department) {
         return NextResponse.json(
           { message: 'You do not have permission to modify this log' },
           { status: 403 }
@@ -168,7 +177,34 @@ export async function DELETE(request, { params }) {
       }
     }
 
-    await prisma.log.delete({ where: { id } });
+    // Snapshot it into DeletedLog before it's gone — nothing is ever just
+    // silently removed with no trace of what it was or who removed it.
+    await prisma.$transaction([
+      prisma.deletedLog.create({
+        data: {
+          originalLogId: existingLog.id,
+          orderId: existingLog.orderId,
+          quantity: existingLog.quantity,
+          date: existingLog.date,
+          shift: existingLog.shift,
+          durationMinutes: existingLog.durationMinutes,
+          department: existingLog.department,
+          branch: existingLog.branch,
+          status: existingLog.status,
+          isSplitOrder: existingLog.isSplitOrder,
+          isWashingOrderEntry: existingLog.isWashingOrderEntry,
+          assignedBy: existingLog.assignedBy,
+          staffName: existingLog.staffName,
+          employeeId: existingLog.employeeId,
+          registrarId: existingLog.registrarId,
+          originalCreatedAt: existingLog.createdAt,
+          deletedBy: user.fullName,
+          deletedByRole: user.role,
+        },
+      }),
+      prisma.log.delete({ where: { id } }),
+    ]);
+
     return NextResponse.json({ message: 'Log deleted successfully' });
   } catch (error) {
     return NextResponse.json({ message: 'A server error occurred', error: error.message }, { status: 500 });

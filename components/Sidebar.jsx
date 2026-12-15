@@ -29,6 +29,7 @@ import {
   LogOut,
   FileText,
   Hourglass,
+  Trash2,
 } from 'lucide-react';
 
 function NavLink({ href, icon: Icon, label, isActive, onClose, indent }) {
@@ -142,6 +143,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
                 <NavLink href="/dashboard/financial-report" icon={Wallet} label="Financial Report" isActive={isActive('/dashboard/financial-report')} indent />
                 <NavLink href="/dashboard/reports" icon={Printer} label="Print Reports" isActive={isActive('/dashboard/reports')} indent />
                 <NavLink href="/dashboard/pending-requests" icon={Hourglass} label="Pending Requests" isActive={isActive('/dashboard/pending-requests')} indent />
+                <NavLink href="/dashboard/deleted-logs" icon={Trash2} label="Deleted Orders" isActive={isActive('/dashboard/deleted-logs')} indent />
               </NavGroup>
 
               <NavGroup storageKey="admin_items" label="Customer Items">

@@ -269,6 +269,37 @@ model Log {
   @@index([registrarId])
 }
 
+// A snapshot of every Log ever deleted — written right before the delete
+// itself (see app/api/logs/[id]/route.js), so a removed order is never
+// just gone with no trace of what it was or who removed it. Read-only; no
+// relations back to Log/Employee/Registrar on purpose, since those rows
+// might themselves be deleted later — this keeps its own free-text copy.
+model DeletedLog {
+  id                  String     @id @default(uuid())
+  originalLogId       String
+  orderId             Int
+  quantity            Int
+  date                String
+  shift               Shift
+  durationMinutes     Int?
+  department          Department
+  branch              String
+  status              LogStatus
+  isSplitOrder        Boolean
+  isWashingOrderEntry Boolean
+  assignedBy          String
+  staffName           String
+  employeeId          String?
+  registrarId         String?
+  originalCreatedAt   DateTime
+
+  deletedBy           String     // the deleting user's own full name
+  deletedByRole       Role
+  deletedAt           DateTime   @default(now())
+
+  @@index([deletedAt])
+}
+
 // Customer belongings left behind and held at a branch until claimed —
 // Admin sees everything; every other user only sees the items they
 // personally logged, not a colleague's (createdById). Claiming one out
