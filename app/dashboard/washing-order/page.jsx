@@ -6,6 +6,7 @@ import API from '@/lib/api';
 import { Loader2, Send, WashingMachine, Calendar, X, Edit2, Trash2 } from 'lucide-react';
 import { groupLogsByDate } from '@/lib/logsDisplay';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
+import StaffSummaryReport from '@/components/StaffSummaryReport';
 
 // Dedicated entry page for a "full access" Viewer (canManageLogs) — kept
 // separate from Branch Overview (/dashboard), which stays a pure read-only
@@ -154,6 +155,31 @@ export default function WashingOrderPage() {
   // page's own entries only — never mixed with Sales/QC/STAFF orders (see
   // lib/duplicates.js's isWashingOrderEntry discriminator).
   const duplicateOrderKeys = useMemo(() => findDuplicateOrderKeys(ownLogs), [ownLogs]);
+
+  // Per-staff breakdown — e.g. "Qasim washed this many orders" — within
+  // this page's own entries and the selected date range, so every staff
+  // member's own share of the washing orders can be seen on its own.
+  const staffSummary = useMemo(() => {
+    const map = new Map();
+    ownLogs.forEach((log) => {
+      const key = log.employeeId || log.staffName;
+      if (!map.has(key)) {
+        map.set(key, {
+          staffName: log.staffName,
+          department: log.department,
+          branch: log.branch,
+          totalQuantity: 0,
+          totalOrdersHandled: 0,
+          totalDuration: 0,
+        });
+      }
+      const entry = map.get(key);
+      entry.totalQuantity += Number(log.quantity || 0);
+      entry.totalOrdersHandled += 1;
+      entry.totalDuration += Number(log.durationMinutes || 0);
+    });
+    return Array.from(map.values());
+  }, [ownLogs]);
 
   const openEditModal = async (log) => {
     setEditingLog(log);
@@ -495,6 +521,19 @@ export default function WashingOrderPage() {
           </table>
         </div>
       </div>
+
+      {/* PER-STAFF BREAKDOWN — each staff member's own share of this page's
+          orders within the selected date range (e.g. how much Qasim
+          personally washed), never mixed with Sales/QC/STAFF totals and
+          never a commission figure. */}
+      {!reportLoading && (
+        <StaffSummaryReport
+          staffSummary={staffSummary}
+          title={`${label} Order — Staff Breakdown`}
+          subtitle="Each staff member's own share of the orders entered on this page, for the selected date range."
+          showBranchColumn={!user?.branch}
+        />
+      )}
 
       {/* EDIT ORDER MODAL */}
       {editingLog && (
