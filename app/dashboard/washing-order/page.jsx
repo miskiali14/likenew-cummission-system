@@ -3,8 +3,9 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Send, WashingMachine, Calendar, X } from 'lucide-react';
+import { Loader2, Send, WashingMachine, Calendar, X, Edit2, Trash2 } from 'lucide-react';
 import { groupLogsByDate } from '@/lib/logsDisplay';
+import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 
 // Dedicated entry page for a "full access" Viewer (canManageLogs) — kept
 // separate from Branch Overview (/dashboard), which stays a pure read-only
@@ -33,6 +34,16 @@ export default function WashingOrderPage() {
   const [dateTo, setDateTo] = useState(todayStr);
   const [ownLogs, setOwnLogs] = useState([]);
   const [reportLoading, setReportLoading] = useState(false);
+
+  // The order currently open in the Edit modal — null when closed. Backend
+  // already allows this account (canManageLogs) to edit/delete any order in
+  // its own branch/department (null = both), any date — see
+  // app/api/logs/[id]/route.js. Only Order ID/Quantity/Staff are editable,
+  // matching the 3 fields this page itself ever collects.
+  const [editingLog, setEditingLog] = useState(null);
+  const [editForm, setEditForm] = useState({ orderId: '', quantity: '', employeeId: '' });
+  const [editEmployees, setEditEmployees] = useState([]);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -138,6 +149,57 @@ export default function WashingOrderPage() {
     () => [...ownLogs].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)),
     [ownLogs]
   );
+
+  // Orders sharing the same orderId + department + branch among THIS
+  // page's own entries only — never mixed with Sales/QC/STAFF orders (see
+  // lib/duplicates.js's isWashingOrderEntry discriminator).
+  const duplicateOrderKeys = useMemo(() => findDuplicateOrderKeys(ownLogs), [ownLogs]);
+
+  const openEditModal = async (log) => {
+    setEditingLog(log);
+    setEditForm({ orderId: log.orderId, quantity: log.quantity, employeeId: log.employeeId || '' });
+    try {
+      const res = await API.get(`/employees?branch=${log.branch}&department=${log.department}`);
+      setEditEmployees(res.data || []);
+    } catch {
+      setEditEmployees([]);
+    }
+  };
+
+  const closeEditModal = () => {
+    setEditingLog(null);
+    setEditEmployees([]);
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editingLog) return;
+
+    setSavingEdit(true);
+    try {
+      await API.patch(`/logs/${editingLog.id}`, {
+        orderId: Number(editForm.orderId),
+        quantity: Number(editForm.quantity),
+        employeeId: editForm.employeeId,
+      });
+      closeEditModal();
+      fetchOwnLogs();
+    } catch (err) {
+      alert(err.response?.data?.message || 'An error occurred while saving the order');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDelete = async (logId) => {
+    if (!confirm('Are you sure you want to delete this order? This action cannot be undone.')) return;
+    try {
+      await API.delete(`/logs/${logId}`);
+      fetchOwnLogs();
+    } catch (err) {
+      alert(err.response?.data?.message || 'An error occurred while deleting the order');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -367,25 +429,33 @@ export default function WashingOrderPage() {
                 {!user?.branch && <th className="py-3 px-2">Branch</th>}
                 <th className="py-3 px-2">Who {user?.department === 'IRONING' ? 'ironed' : 'washed'} it</th>
                 <th className="py-3 px-2 text-right">Qty</th>
+                <th className="py-3 px-2">Action</th>
               </tr>
             </thead>
             <tbody>
               {reportLoading ? (
                 <tr>
-                  <td colSpan={user?.branch ? 4 : 5} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                  <td colSpan={user?.branch ? 5 : 6} className="text-center py-6 text-slate-400 dark:text-ink-500">
                     Loading...
                   </td>
                 </tr>
               ) : sortedOwnLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={user?.branch ? 4 : 5} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                  <td colSpan={user?.branch ? 5 : 6} className="text-center py-6 text-slate-400 dark:text-ink-500">
                     No orders found in this date range.
                   </td>
                 </tr>
               ) : (
                 sortedOwnLogs.map((log) => (
                   <tr key={log.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
-                    <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">#{log.orderId}</td>
+                    <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">
+                      #{log.orderId}
+                      {duplicateOrderKeys.has(duplicateKey(log)) && (
+                        <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 align-middle">
+                          Duplicate
+                        </span>
+                      )}
+                    </td>
                     <td className="py-3 px-2 text-slate-600 dark:text-ink-300">{log.date}</td>
                     {!user?.branch && (
                       <td className="py-3 px-2">
@@ -400,6 +470,24 @@ export default function WashingOrderPage() {
                         {log.quantity}
                       </span>
                     </td>
+                    <td className="py-3 px-2">
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => openEditModal(log)}
+                          className="p-1 text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 rounded"
+                          title="Edit Order"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(log.id)}
+                          className="p-1 text-slate-400 dark:text-ink-500 hover:text-red-600 dark:hover:text-red-400 rounded"
+                          title="Delete Order"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -407,6 +495,77 @@ export default function WashingOrderPage() {
           </table>
         </div>
       </div>
+
+      {/* EDIT ORDER MODAL */}
+      {editingLog && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-ink-800 rounded-xl shadow-xl w-full max-w-lg p-6 space-y-4">
+            <h2 className="text-xl font-bold text-slate-800 dark:text-white">
+              Edit Order #{editingLog.orderId}
+            </h2>
+            <form onSubmit={handleSaveEdit} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Order ID</label>
+                  <input
+                    type="number"
+                    required
+                    value={editForm.orderId}
+                    onChange={(e) => setEditForm({ ...editForm, orderId: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Quantity</label>
+                  <input
+                    type="number"
+                    required
+                    value={editForm.quantity}
+                    onChange={(e) => setEditForm({ ...editForm, quantity: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">
+                  Who {user?.department === 'IRONING' ? 'ironed' : 'washed'} it
+                </label>
+                <select
+                  required
+                  value={editForm.employeeId}
+                  onChange={(e) => setEditForm({ ...editForm, employeeId: e.target.value })}
+                  className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+                >
+                  {editEmployees.length === 0 && <option value="">Loading employees…</option>}
+                  {editEmployees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={closeEditModal}
+                  className="px-4 py-2 border border-slate-300 dark:border-ink-600 rounded-lg text-sm font-medium text-slate-600 dark:text-ink-300 hover:bg-slate-50 dark:hover:bg-ink-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

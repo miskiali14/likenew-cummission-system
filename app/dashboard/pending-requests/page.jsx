@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
 import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2 } from 'lucide-react';
-import { findDuplicateOrderKeys } from '@/lib/duplicates';
+import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
 
@@ -297,7 +297,7 @@ export default function PendingRequestsPage() {
                       <tr key={item.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                         <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">
                           #{item.orderId}
-                          {duplicateOrderKeys.has(`${item.orderId}|${item.department}|${item.branch}`) && (
+                          {duplicateOrderKeys.has(duplicateKey(item)) && (
                             <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 align-middle">
                               Duplicate
                             </span>

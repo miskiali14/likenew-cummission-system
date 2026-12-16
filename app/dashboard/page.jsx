@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '../../lib/api';
-import { findDuplicateOrderKeys } from '../../lib/duplicates';
+import { findDuplicateOrderKeys, duplicateKey } from '../../lib/duplicates';
 import { exportToCSV, groupLogsByStaff, groupLogsByDate } from '../../lib/logsDisplay';
 import ThemeToggle from '../../components/ThemeToggle';
 import StaffSummaryReport from '../../components/StaffSummaryReport';
@@ -858,7 +858,7 @@ export default function DashboardPage() {
                           <tr key={item.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40 transition">
                             <td className="py-3 px-3 font-extrabold text-slate-900 dark:text-white text-base">
                               #{item.orderId}
-                              {duplicateOrderKeys.has(`${item.orderId}|${item.department}|${item.branch}`) && (
+                              {duplicateOrderKeys.has(duplicateKey(item)) && (
                                 <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 align-middle">
                                   Duplicate
                                 </span>
@@ -1155,7 +1155,7 @@ export default function DashboardPage() {
                           <tr key={item.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                             <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">
                               #{item.orderId}
-                              {duplicateOrderKeys.has(`${item.orderId}|${item.department}|${item.branch}`) && (
+                              {duplicateOrderKeys.has(duplicateKey(item)) && (
                                 <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 align-middle">
                                   Duplicate
                                 </span>
@@ -1415,7 +1415,7 @@ export default function DashboardPage() {
                           <tr key={item.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                             <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">
                               #{item.orderId}
-                              {duplicateOrderKeys.has(`${item.orderId}|${item.department}|${item.branch}`) && (
+                              {duplicateOrderKeys.has(duplicateKey(item)) && (
                                 <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200 align-middle">
                                   Duplicate
                                 </span>
