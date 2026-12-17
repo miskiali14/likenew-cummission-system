@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2 } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle } from 'lucide-react';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -86,6 +86,17 @@ export default function PendingRequestsPage() {
   }, [user, fetchReportData]);
 
   const duplicateOrderKeys = useMemo(() => findDuplicateOrderKeys(todaysLogs), [todaysLogs]);
+
+  // Other logs already registered today sharing this pending request's
+  // orderId/department/branch — shown as a warning in the Approve popup
+  // so the Approver can see it's a duplicate, and who already registered
+  // it, before confirming.
+  const approveDuplicateMatches = useMemo(() => {
+    if (!approvingRequest) return [];
+    return todaysLogs.filter(
+      (log) => log.id !== approvingRequest.id && duplicateKey(log) === duplicateKey(approvingRequest)
+    );
+  }, [approvingRequest, todaysLogs]);
 
   const logsTotals = useMemo(() => {
     return todaysLogs.reduce(
@@ -487,6 +498,24 @@ export default function PendingRequestsPage() {
                 </p>
               </div>
             </div>
+
+            {approveDuplicateMatches.length > 0 && (
+              <div className="rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/10 p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-400">
+                  <AlertTriangle size={14} /> Duplicate Order
+                </div>
+                <p className="text-xs text-red-600 dark:text-red-400">
+                  Order #{approvingRequest.orderId} is already registered today by:
+                </p>
+                <ul className="text-xs text-red-700 dark:text-red-400 space-y-0.5 list-disc list-inside">
+                  {approveDuplicateMatches.map((m) => (
+                    <li key={m.id}>
+                      <span className="font-semibold">{m.assignedBy}</span> — {m.staffName}, {m.quantity} Pcs
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             <div>
               <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">
