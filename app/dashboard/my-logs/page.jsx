@@ -62,22 +62,26 @@ export default function MyLogsPage() {
     if (user) fetchRequests();
   }, [user, fetchRequests]);
 
-  // Today's own performance — orders/pieces count every approved order
-  // registered today; commission only counts once per duplicate orderId
-  // (see lib/duplicates.js), same rule every other commission figure in
-  // the app follows.
+  // Today's own performance — Orders/Pieces count every order submitted
+  // today regardless of status, same as the Daily Totals table below, so
+  // the two never disagree; Commission only counts once per duplicate
+  // orderId among today's APPROVED orders (see lib/duplicates.js), since a
+  // still-pending request hasn't earned anything yet.
   const todaysStats = useMemo(() => {
-    const todaysApproved = requests.filter((r) => r.status === 'APPROVED' && r.date === todayStr());
+    const todaysAll = requests.filter((r) => r.date === todayStr());
+    const todaysApproved = todaysAll.filter((r) => r.status === 'APPROVED');
     const commissionCountedIds = getCommissionCountedIds(todaysApproved);
     let totalQuantity = 0;
     let commissionEarned = 0;
-    todaysApproved.forEach((r) => {
+    todaysAll.forEach((r) => {
       totalQuantity += Number(r.quantity || 0);
+    });
+    todaysApproved.forEach((r) => {
       if (commissionCountedIds.has(r.id)) {
         commissionEarned += calculateOrderCommission(r.quantity, r.department);
       }
     });
-    return { totalOrders: todaysApproved.length, totalQuantity, commissionEarned };
+    return { totalOrders: todaysAll.length, totalQuantity, commissionEarned };
   }, [requests]);
 
   // Own order history, filtered to the selected date range — same Daily
