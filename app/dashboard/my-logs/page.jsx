@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, DollarSign, TrendingUp, Package, Calendar, X } from 'lucide-react';
+import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, DollarSign, TrendingUp, Package, Calendar, X, Printer } from 'lucide-react';
 import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
 import { groupLogsByDate } from '@/lib/logsDisplay';
@@ -154,8 +154,25 @@ export default function MyLogsPage() {
     );
   }
 
+  const dateRangeLabel = dateFrom && dateTo ? `${dateFrom} to ${dateTo}` : (dateFrom || dateTo || 'All dates');
+
   return (
     <div className="p-6 space-y-6">
+      <style>{`
+        .print-only { display: none; }
+        @media print {
+          aside, .no-print { display: none !important; }
+          .print-only { display: block !important; }
+          main { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+          body { background: #fff !important; }
+          .print-page { box-shadow: none !important; border: none !important; padding: 0 !important; overflow: visible !important; }
+          table { break-inside: auto; }
+          tr { break-inside: avoid; }
+          h2 { break-after: avoid; }
+        }
+      `}</style>
+
+      <div className="no-print space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-white">My Logs</h1>
         <p className="text-sm text-gray-500 dark:text-ink-400">
@@ -300,6 +317,14 @@ export default function MyLogsPage() {
               </button>
             )}
           </div>
+          {rangeRequests.length > 0 && (
+            <button
+              onClick={() => window.print()}
+              className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-4 py-2 text-sm font-medium transition"
+            >
+              <Printer size={16} /> Print / Save as PDF
+            </button>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -416,6 +441,99 @@ export default function MyLogsPage() {
             </table>
           </div>
         )}
+      </div>
+      </div>
+
+      {/* PRINTABLE WEEKLY REPORT — hidden on screen, shown only via
+          window.print() (the browser's own "Save as PDF" option), same
+          pattern as the Admin Reports page (app/dashboard/reports/page.jsx). */}
+      <div className="print-only print-page bg-white p-8 space-y-6 text-slate-800">
+        <div>
+          <p className="text-xs font-bold tracking-wide text-slate-500 uppercase">Likenew Smart Laundry</p>
+          <h1 className="text-2xl font-bold mt-1">{user?.fullName}</h1>
+          <p className="text-sm text-slate-500 italic mt-1">
+            {user?.department === 'IRONING' ? 'Ironing' : 'Washing'} Operator — My Order Report, {dateRangeLabel}
+          </p>
+        </div>
+
+        <section>
+          <h2 className="text-brand-700 font-bold text-lg mb-3">Summary</h2>
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="bg-slate-100 text-left">
+                <th className="p-2.5 border border-slate-200 font-semibold">Metric</th>
+                <th className="p-2.5 border border-slate-200 font-semibold text-right">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td className="p-2.5 border border-slate-200">Total Orders</td><td className="p-2.5 border border-slate-200 text-right">{rangeTotals.totalOrders}</td></tr>
+              <tr><td className="p-2.5 border border-slate-200">Total Pieces</td><td className="p-2.5 border border-slate-200 text-right">{rangeTotals.totalQuantity}</td></tr>
+              <tr><td className="p-2.5 border border-slate-200">Total Commission</td><td className="p-2.5 border border-slate-200 text-right">${rangeTotals.commissionEarned.toFixed(2)}</td></tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section>
+          <h2 className="text-brand-700 font-bold text-lg mb-3">Daily Breakdown</h2>
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="bg-slate-100 text-left">
+                <th className="p-2.5 border border-slate-200 font-semibold">Date</th>
+                <th className="p-2.5 border border-slate-200 font-semibold text-right">Orders</th>
+                <th className="p-2.5 border border-slate-200 font-semibold text-right">Pieces</th>
+                <th className="p-2.5 border border-slate-200 font-semibold text-right">Commission</th>
+              </tr>
+            </thead>
+            <tbody>
+              {dailyTotals.map((day) => (
+                <tr key={day.date}>
+                  <td className="p-2.5 border border-slate-200">{day.date}</td>
+                  <td className="p-2.5 border border-slate-200 text-right">{day.totalOrders}</td>
+                  <td className="p-2.5 border border-slate-200 text-right">{day.totalQuantity}</td>
+                  <td className="p-2.5 border border-slate-200 text-right">${day.commissionEarned.toFixed(2)}</td>
+                </tr>
+              ))}
+              <tr className="bg-slate-50 font-bold">
+                <td className="p-2.5 border border-slate-200">TOTAL</td>
+                <td className="p-2.5 border border-slate-200 text-right">{rangeTotals.totalOrders}</td>
+                <td className="p-2.5 border border-slate-200 text-right">{rangeTotals.totalQuantity}</td>
+                <td className="p-2.5 border border-slate-200 text-right">${rangeTotals.commissionEarned.toFixed(2)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section>
+          <h2 className="text-brand-700 font-bold text-lg mb-3">Order Register</h2>
+          <table className="w-full text-sm border-collapse">
+            <thead>
+              <tr className="bg-slate-100 text-left">
+                <th className="p-2.5 border border-slate-200 font-semibold">Order ID</th>
+                <th className="p-2.5 border border-slate-200 font-semibold">Date</th>
+                <th className="p-2.5 border border-slate-200 font-semibold">Shift</th>
+                <th className="p-2.5 border border-slate-200 font-semibold text-right">Qty</th>
+                <th className="p-2.5 border border-slate-200 font-semibold">Status</th>
+                <th className="p-2.5 border border-slate-200 font-semibold text-right">Commission</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rangeRequests.map((req) => (
+                <tr key={req.id}>
+                  <td className="p-2.5 border border-slate-200">{req.orderId}</td>
+                  <td className="p-2.5 border border-slate-200">{req.date}</td>
+                  <td className="p-2.5 border border-slate-200">{req.shift === 'SHIFT_2' ? 'Shift 2' : 'Shift 1'}</td>
+                  <td className="p-2.5 border border-slate-200 text-right">{req.quantity}</td>
+                  <td className="p-2.5 border border-slate-200">{req.status === 'PENDING' ? 'Pending' : 'Approved'}</td>
+                  <td className="p-2.5 border border-slate-200 text-right">
+                    {req.status === 'APPROVED'
+                      ? `$${(rangeCommissionCountedIds.has(req.id) ? calculateOrderCommission(req.quantity, req.department) : 0).toFixed(2)}`
+                      : 'Not yet'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       </div>
     </div>
   );
