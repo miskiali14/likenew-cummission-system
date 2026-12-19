@@ -1,9 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split } from 'lucide-react';
+import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, DollarSign, TrendingUp, Package } from 'lucide-react';
+import { calculateOrderCommission } from '@/lib/commission';
+import { getCommissionCountedIds } from '@/lib/duplicates';
+import { todayStr } from '@/lib/date';
 
 export default function MyLogsPage() {
   const router = useRouter();
@@ -54,6 +57,24 @@ export default function MyLogsPage() {
     if (user) fetchRequests();
   }, [user, fetchRequests]);
 
+  // Today's own performance — orders/pieces count every approved order
+  // registered today; commission only counts once per duplicate orderId
+  // (see lib/duplicates.js), same rule every other commission figure in
+  // the app follows.
+  const todaysStats = useMemo(() => {
+    const todaysApproved = requests.filter((r) => r.status === 'APPROVED' && r.date === todayStr());
+    const commissionCountedIds = getCommissionCountedIds(todaysApproved);
+    let totalQuantity = 0;
+    let commissionEarned = 0;
+    todaysApproved.forEach((r) => {
+      totalQuantity += Number(r.quantity || 0);
+      if (commissionCountedIds.has(r.id)) {
+        commissionEarned += calculateOrderCommission(r.quantity, r.department);
+      }
+    });
+    return { totalOrders: todaysApproved.length, totalQuantity, commissionEarned };
+  }, [requests]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -87,6 +108,40 @@ export default function MyLogsPage() {
         <p className="text-sm text-gray-500 dark:text-ink-400">
           Submit your order as a request — it counts once Sales/QC approves it.
         </p>
+      </div>
+
+      {/* TODAY'S SUMMARY */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-emerald-600" />
+          <div className="p-3 bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/40 dark:to-emerald-800/40 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-100 dark:border-emerald-800 group-hover:scale-105 transition-transform">
+            <DollarSign size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Today&apos;s Commission</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">${todaysStats.commissionEarned.toFixed(2)}</h3>
+          </div>
+        </div>
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-400 to-brand-600" />
+          <div className="p-3 bg-gradient-to-br from-brand-50 to-brand-100 dark:from-brand-900/40 dark:to-brand-800/40 text-brand-600 dark:text-brand-300 rounded-xl border border-brand-100 dark:border-brand-700 group-hover:scale-105 transition-transform">
+            <TrendingUp size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Today&apos;s Orders</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{todaysStats.totalOrders}</h3>
+          </div>
+        </div>
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-200 overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-amber-600" />
+          <div className="p-3 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/40 dark:to-amber-800/40 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-100 dark:border-amber-800 group-hover:scale-105 transition-transform">
+            <Package size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Today&apos;s Pieces</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{todaysStats.totalQuantity}</h3>
+          </div>
+        </div>
       </div>
 
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
