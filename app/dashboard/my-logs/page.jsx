@@ -87,13 +87,42 @@ export default function MyLogsPage() {
     return requests.filter((r) => (!dateFrom || r.date >= dateFrom) && (!dateTo || r.date <= dateTo));
   }, [requests, dateFrom, dateTo]);
 
+  // Commission is figured once across the whole selected range (not per
+  // day) — a duplicate orderId only pays once no matter which day each
+  // copy landed on, same as every other commission total in the app.
+  // Only APPROVED requests are commission-eligible.
+  const rangeCommissionCountedIds = useMemo(
+    () => getCommissionCountedIds(rangeRequests.filter((r) => r.status === 'APPROVED')),
+    [rangeRequests]
+  );
+
   const dailyTotals = useMemo(() => {
     return groupLogsByDate(rangeRequests).map((group) => ({
       date: group.date,
       totalOrders: group.orders.length,
       totalQuantity: group.orders.reduce((sum, o) => sum + Number(o.quantity || 0), 0),
+      commissionEarned: group.orders.reduce(
+        (sum, o) =>
+          o.status === 'APPROVED' && rangeCommissionCountedIds.has(o.id)
+            ? sum + calculateOrderCommission(o.quantity, o.department)
+            : sum,
+        0
+      ),
     }));
-  }, [rangeRequests]);
+  }, [rangeRequests, rangeCommissionCountedIds]);
+
+  const rangeTotals = useMemo(
+    () =>
+      dailyTotals.reduce(
+        (acc, d) => ({
+          totalOrders: acc.totalOrders + d.totalOrders,
+          totalQuantity: acc.totalQuantity + d.totalQuantity,
+          commissionEarned: acc.commissionEarned + d.commissionEarned,
+        }),
+        { totalOrders: 0, totalQuantity: 0, commissionEarned: 0 }
+      ),
+    [dailyTotals]
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -276,16 +305,17 @@ export default function MyLogsPage() {
                 <th className="py-3 px-2">Date</th>
                 <th className="py-3 px-2 text-right">Total Orders</th>
                 <th className="py-3 px-2 text-right">Total Pcs</th>
+                <th className="py-3 px-2 text-right">Commission</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={3} className="text-center py-6 text-slate-400 dark:text-ink-500">Loading...</td>
+                  <td colSpan={4} className="text-center py-6 text-slate-400 dark:text-ink-500">Loading...</td>
                 </tr>
               ) : dailyTotals.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="text-center py-6 text-slate-400 dark:text-ink-500">No orders found in this date range.</td>
+                  <td colSpan={4} className="text-center py-6 text-slate-400 dark:text-ink-500">No orders found in this date range.</td>
                 </tr>
               ) : (
                 dailyTotals.map((day) => (
@@ -301,10 +331,23 @@ export default function MyLogsPage() {
                         {day.totalQuantity} Pcs
                       </span>
                     </td>
+                    <td className="py-3 px-2 text-right font-bold text-amber-700 dark:text-amber-400">
+                      ${day.commissionEarned.toFixed(2)}
+                    </td>
                   </tr>
                 ))
               )}
             </tbody>
+            {dailyTotals.length > 0 && (
+              <tfoot className="bg-slate-100/80 dark:bg-ink-700/60 font-bold border-t border-slate-300 dark:border-ink-600">
+                <tr>
+                  <td className="py-3 px-2 text-slate-800 dark:text-white">Total:</td>
+                  <td className="py-3 px-2 text-right text-slate-900 dark:text-white">{rangeTotals.totalOrders} Orders</td>
+                  <td className="py-3 px-2 text-right text-emerald-700 dark:text-emerald-400">{rangeTotals.totalQuantity} Pcs</td>
+                  <td className="py-3 px-2 text-right text-amber-800 dark:text-amber-400">${rangeTotals.commissionEarned.toFixed(2)}</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </div>
       </div>
