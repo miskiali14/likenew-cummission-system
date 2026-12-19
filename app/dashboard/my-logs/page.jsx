@@ -3,9 +3,10 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, DollarSign, TrendingUp, Package } from 'lucide-react';
+import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, DollarSign, TrendingUp, Package, Calendar, X } from 'lucide-react';
 import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
+import { groupLogsByDate } from '@/lib/logsDisplay';
 import { todayStr } from '@/lib/date';
 
 export default function MyLogsPage() {
@@ -22,6 +23,10 @@ export default function MyLogsPage() {
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const todayStrVal = todayStr();
+  const [dateFrom, setDateFrom] = useState(todayStrVal);
+  const [dateTo, setDateTo] = useState(todayStrVal);
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -74,6 +79,21 @@ export default function MyLogsPage() {
     });
     return { totalOrders: todaysApproved.length, totalQuantity, commissionEarned };
   }, [requests]);
+
+  // Own order history, filtered to the selected date range — same Daily
+  // Totals + Orders list format the Viewer's Washing Order page uses, so a
+  // staff member can see their own pieces-per-day the same way.
+  const rangeRequests = useMemo(() => {
+    return requests.filter((r) => (!dateFrom || r.date >= dateFrom) && (!dateTo || r.date <= dateTo));
+  }, [requests, dateFrom, dateTo]);
+
+  const dailyTotals = useMemo(() => {
+    return groupLogsByDate(rangeRequests).map((group) => ({
+      date: group.date,
+      totalOrders: group.orders.length,
+      totalQuantity: group.orders.reduce((sum, o) => sum + Number(o.quantity || 0), 0),
+    }));
+  }, [rangeRequests]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -207,14 +227,96 @@ export default function MyLogsPage() {
         </form>
       </div>
 
+      {/* MY ORDER REPORT — Daily Totals, same format the Viewer's Washing
+          Order page uses, scoped to this staff member's own requests and
+          the selected date range. */}
+      <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-ink-700 pb-4 mb-5">
+          <div>
+            <h2 className="text-lg font-bold text-slate-800 dark:text-white">My Order Report</h2>
+            <p className="text-xs text-slate-500 dark:text-ink-400">Total orders and pieces per day, for the selected date range.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
+            <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">From</span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
+              />
+            </div>
+            <span className="w-3 h-px bg-slate-300 dark:bg-ink-600" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">To</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <button
+                onClick={() => { setDateFrom(''); setDateTo(''); }}
+                title="Clear date range — show all dates"
+                className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase">
+                <th className="py-3 px-2">Date</th>
+                <th className="py-3 px-2 text-right">Total Orders</th>
+                <th className="py-3 px-2 text-right">Total Pcs</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={3} className="text-center py-6 text-slate-400 dark:text-ink-500">Loading...</td>
+                </tr>
+              ) : dailyTotals.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="text-center py-6 text-slate-400 dark:text-ink-500">No orders found in this date range.</td>
+                </tr>
+              ) : (
+                dailyTotals.map((day) => (
+                  <tr key={day.date} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
+                    <td className="py-3 px-2 font-semibold text-slate-800 dark:text-white">{day.date}</td>
+                    <td className="py-3 px-2 text-right">
+                      <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-brand-50 dark:bg-brand-900/30 border-2 border-brand-200 dark:border-brand-700 text-brand-700 dark:text-brand-300 font-extrabold text-base">
+                        {day.totalOrders} Orders
+                      </span>
+                    </td>
+                    <td className="py-3 px-2 text-right">
+                      <span className="inline-flex items-center justify-center px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border-2 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 font-extrabold text-base">
+                        {day.totalQuantity} Pcs
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
-        <h2 className="text-sm font-bold text-slate-700 dark:text-ink-200">My Requests</h2>
+        <h2 className="text-sm font-bold text-slate-700 dark:text-ink-200">My Orders</h2>
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading...</span></div>
-        ) : requests.length === 0 ? (
+        ) : rangeRequests.length === 0 ? (
           <div className="py-10 flex flex-col items-center gap-2 text-slate-400 dark:text-ink-500 text-sm">
             <Inbox size={28} className="text-slate-300 dark:text-ink-600" />
-            No requests submitted yet.
+            No orders found in this date range.
           </div>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-ink-700">
@@ -229,7 +331,7 @@ export default function MyLogsPage() {
                 </tr>
               </thead>
               <tbody>
-                {requests.map((req) => (
+                {rangeRequests.map((req) => (
                   <tr key={req.id} className="border-b border-slate-100 dark:border-ink-700">
                     <td className="py-3 px-3 font-extrabold text-slate-900 dark:text-white">
                       #{req.orderId}
