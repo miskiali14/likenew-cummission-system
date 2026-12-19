@@ -42,6 +42,7 @@ export async function PATCH(request, { params }) {
         registrarId: null,
         assignedBy: user.fullName,
         durationMinutes,
+        approvedAt: new Date(),
       },
     });
 

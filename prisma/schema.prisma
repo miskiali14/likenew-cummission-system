@@ -253,6 +253,14 @@ model Log {
   // apart). See duplicateKey in lib/duplicates.js.
   isWashingOrderEntry Boolean @default(false)
 
+  // Set only when an APPROVER/Admin approves a STAFF-submitted request (see
+  // app/api/logs/[id]/approve/route.js) — null for every other log, since
+  // those are APPROVED immediately at creation and never go through review.
+  // Lets an Admin audit who approved what and when (see
+  // app/api/logs/approvals/route.js), separate from assignedBy below, which
+  // only holds the approver's name, not a timestamp.
+  approvedAt      DateTime?
+
   assignedBy      String     // Legacy free-text fallback (pre-Registrar-link records)
   staffName       String     // Legacy free-text fallback (pre-Employee-link records)
 
