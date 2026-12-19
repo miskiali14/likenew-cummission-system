@@ -374,6 +374,7 @@ export default function MyLogsPage() {
                   <th className="py-3 px-3">Date</th>
                   <th className="py-3 px-3 text-right">Quantity</th>
                   <th className="py-3 px-3 text-right">Duration</th>
+                  <th className="py-3 px-3 text-right">Commission</th>
                   <th className="py-3 px-3">Status</th>
                 </tr>
               </thead>
@@ -392,6 +393,11 @@ export default function MyLogsPage() {
                     <td className="py-3 px-3 text-right font-semibold text-emerald-700 dark:text-emerald-400">{req.quantity} Pcs</td>
                     <td className="py-3 px-3 text-right text-slate-600 dark:text-ink-300">
                       {req.durationMinutes != null ? `${req.durationMinutes} Min` : '—'}
+                    </td>
+                    <td className="py-3 px-3 text-right font-bold text-amber-700 dark:text-amber-400">
+                      {req.status === 'APPROVED'
+                        ? `$${(rangeCommissionCountedIds.has(req.id) ? calculateOrderCommission(req.quantity, req.department) : 0).toFixed(2)}`
+                        : <span className="text-slate-400 dark:text-ink-500 italic font-normal">Not yet</span>}
                     </td>
                     <td className="py-3 px-3">
                       {req.status === 'PENDING' ? (
