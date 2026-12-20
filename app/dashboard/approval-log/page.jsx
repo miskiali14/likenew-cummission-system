@@ -10,6 +10,9 @@ export default function ApprovalLogPage() {
   const [authLoading, setAuthLoading] = useState(true);
   const [approvals, setApprovals] = useState([]);
   const [loading, setLoading] = useState(true);
+  // 'ALL' or one approver's assignedBy name — filters the table below;
+  // the "By Approver" summary always shows every approver regardless.
+  const [selectedApprover, setSelectedApprover] = useState('ALL');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -58,6 +61,11 @@ export default function ApprovalLogPage() {
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [approvals]);
 
+  const filteredApprovals = useMemo(() => {
+    if (selectedApprover === 'ALL') return approvals;
+    return approvals.filter((row) => (row.assignedBy || 'Unknown') === selectedApprover);
+  }, [approvals, selectedApprover]);
+
   if (authLoading) {
     return (
       <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500">
@@ -69,11 +77,30 @@ export default function ApprovalLogPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Approval Log</h1>
-        <p className="text-sm text-gray-500 dark:text-ink-400">
-          Every staff request ever approved — who approved it, and when.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Approval Log</h1>
+          <p className="text-sm text-gray-500 dark:text-ink-400">
+            Every staff request ever approved — who approved it, and when.
+          </p>
+        </div>
+        {!loading && byApprover.length > 0 && (
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Approver</label>
+            <select
+              value={selectedApprover}
+              onChange={(e) => setSelectedApprover(e.target.value)}
+              className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+            >
+              <option value="ALL">All Approvers</option>
+              {byApprover.map((row) => (
+                <option key={row.name} value={row.name}>
+                  {row.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
       {!loading && byApprover.length > 0 && (
@@ -95,7 +122,15 @@ export default function ApprovalLogPage() {
               </thead>
               <tbody>
                 {byApprover.map((row) => (
-                  <tr key={row.name} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
+                  <tr
+                    key={row.name}
+                    onClick={() => setSelectedApprover(selectedApprover === row.name ? 'ALL' : row.name)}
+                    className={`border-b border-slate-100 dark:border-ink-700 cursor-pointer transition ${
+                      selectedApprover === row.name
+                        ? 'bg-brand-50 dark:bg-brand-900/20'
+                        : 'hover:bg-slate-50 dark:hover:bg-ink-700/40'
+                    }`}
+                  >
                     <td className="py-3 px-2 font-semibold text-slate-800 dark:text-white">{row.name}</td>
                     <td className="py-3 px-2 text-right">{row.count}</td>
                     <td className="py-3 px-2 text-right font-semibold text-emerald-700 dark:text-emerald-400">{row.totalQuantity} Pcs</td>
@@ -113,10 +148,12 @@ export default function ApprovalLogPage() {
             <Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" />
             <span className="text-sm font-medium">Loading...</span>
           </div>
-        ) : approvals.length === 0 ? (
+        ) : filteredApprovals.length === 0 ? (
           <div className="py-10 flex flex-col items-center gap-2 text-slate-400 dark:text-ink-500 text-sm">
             <Inbox size={28} className="text-slate-300 dark:text-ink-600" />
-            No staff requests have been approved yet.
+            {approvals.length === 0
+              ? 'No staff requests have been approved yet.'
+              : `No approvals found for ${selectedApprover}.`}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -133,7 +170,7 @@ export default function ApprovalLogPage() {
                 </tr>
               </thead>
               <tbody>
-                {approvals.map((row) => (
+                {filteredApprovals.map((row) => (
                   <tr key={row.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                     <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">
                       #{row.orderId}
