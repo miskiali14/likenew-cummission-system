@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, ClipboardCheck, Trash2, AlertCircle, CheckCircle2, X, MessageSquareWarning, Eye, Pencil, BarChart3 } from 'lucide-react';
+import { Loader2, ClipboardCheck, Trash2, AlertCircle, CheckCircle2, X, MessageSquareWarning, Eye, Pencil, BarChart3, Search } from 'lucide-react';
 import Link from 'next/link';
 
 const QUESTIONS = [
@@ -32,6 +32,7 @@ export default function CustomerSurveysPage() {
   const [viewing, setViewing] = useState(null);
   const [editing, setEditing] = useState(null);
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [search, setSearch] = useState('');
 
   const isAdmin = user?.role === 'ADMIN';
   const canSeeAllBranches = ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS'].includes(user?.role);
@@ -102,6 +103,14 @@ export default function CustomerSurveysPage() {
       showToast('error', 'Failed to delete');
     }
   };
+
+  const filteredSurveys = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return surveys;
+    return surveys.filter(
+      (s) => s.customerName.toLowerCase().includes(q) || (s.phone || '').toLowerCase().includes(q)
+    );
+  }, [surveys, search]);
 
   const openEditModal = (s) => {
     setEditing({
@@ -300,8 +309,8 @@ export default function CustomerSurveysPage() {
         </form>
       </div>
 
-      {canSeeAllBranches && (
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {canSeeAllBranches && (
           <select
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
@@ -311,17 +320,34 @@ export default function CustomerSurveysPage() {
             <option value="HQ">HQ</option>
             <option value="KM5">KM5</option>
           </select>
-        </div>
-      )}
+        )}
+        {surveys.length > 0 && (
+          <div className="flex items-center gap-2 bg-white dark:bg-ink-800 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
+            <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search by customer name or phone..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+            />
+            {search && (
+              <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Calls table */}
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl overflow-hidden shadow-sm">
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading data...</span></div>
-        ) : surveys.length === 0 ? (
+        ) : filteredSurveys.length === 0 ? (
           <div className="p-10 text-center text-slate-400 dark:text-ink-500 text-sm flex flex-col items-center gap-2">
             <ClipboardCheck size={28} className="text-slate-300 dark:text-ink-600" />
-            No loyalty calls logged yet.
+            {surveys.length === 0 ? 'No loyalty calls logged yet.' : `No calls match "${search}".`}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -340,7 +366,7 @@ export default function CustomerSurveysPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-ink-700 text-sm text-gray-700 dark:text-ink-300">
-                {surveys.map((s) => (
+                {filteredSurveys.map((s) => (
                   <tr key={s.id} className="hover:bg-gray-50/50 dark:hover:bg-ink-700/40 transition">
                     <td className="p-4 font-medium text-gray-900 dark:text-white">{s.customerName}</td>
                     <td className="p-4 text-gray-600 dark:text-ink-300">{s.phone}</td>

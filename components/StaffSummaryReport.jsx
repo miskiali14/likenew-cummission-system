@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -10,7 +10,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { Users, Calendar, Download, X } from 'lucide-react';
+import { Users, Calendar, Download, X, Search } from 'lucide-react';
 import { getInitials, exportToCSV } from '@/lib/logsDisplay';
 
 // Reusable Staff Work Summary / Leaderboard Report.
@@ -28,6 +28,7 @@ export default function StaffSummaryReport({
   onDateFromChange,
   onDateToChange,
 }) {
+  const [search, setSearch] = useState('');
   const hasDateRangePicker = onDateFromChange && onDateToChange;
   const dateRangeLabel = dateFrom && dateTo && dateFrom !== dateTo
     ? `${dateFrom}_to_${dateTo}`
@@ -54,6 +55,15 @@ export default function StaffSummaryReport({
   const maxStaffQuantity = useMemo(() => {
     return Math.max(1, ...staffSummary.map((s) => Number(s.totalQuantity || 0)));
   }, [staffSummary]);
+
+  // Only narrows the full ranked table below — the podium cards, chart, and
+  // totals stay scoped to everyone so a search doesn't make "Team Total"
+  // look wrong.
+  const filteredStaffSummary = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return rankedStaffSummary;
+    return rankedStaffSummary.filter((s) => (s.staffName || '').toLowerCase().includes(q));
+  }, [rankedStaffSummary, search]);
 
   return (
     <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-6">
@@ -95,6 +105,23 @@ export default function StaffSummaryReport({
                 title="Clear date range — show all dates"
                 className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
               >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        )}
+        {staffSummary.length > 3 && (
+          <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[180px]">
+            <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search staff name..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+            />
+            {search && (
+              <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
                 <X size={15} />
               </button>
             )}
@@ -227,9 +254,16 @@ export default function StaffSummaryReport({
                 </tr>
               </thead>
               <tbody>
-                {rankedStaffSummary.map((staff, idx) => (
-                  <tr key={idx} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50/80 dark:hover:bg-ink-700/40 transition">
-                    <td className="py-3 px-3 text-slate-400 dark:text-ink-500 font-semibold">{idx + 1}</td>
+                {filteredStaffSummary.length === 0 && (
+                  <tr>
+                    <td colSpan={showBranchColumn ? (showCommission ? 9 : 8) : (showCommission ? 8 : 7)} className="py-6 text-center text-slate-400 dark:text-ink-500">
+                      No staff match &quot;{search}&quot;.
+                    </td>
+                  </tr>
+                )}
+                {filteredStaffSummary.map((staff) => (
+                  <tr key={staff.staffName + staff.branch + staff.department} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50/80 dark:hover:bg-ink-700/40 transition">
+                    <td className="py-3 px-3 text-slate-400 dark:text-ink-500 font-semibold">{rankedStaffSummary.indexOf(staff) + 1}</td>
                     <td className="py-3 px-3">
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 shrink-0 rounded-full bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-100 dark:border-brand-700 flex items-center justify-center text-[10px] font-bold">

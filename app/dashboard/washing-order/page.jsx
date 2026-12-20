@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Send, WashingMachine, Calendar, X, Edit2, Trash2 } from 'lucide-react';
+import { Loader2, Send, WashingMachine, Calendar, X, Edit2, Trash2, Search } from 'lucide-react';
 import { groupLogsByDate } from '@/lib/logsDisplay';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -45,6 +45,7 @@ export default function WashingOrderPage() {
   const [editForm, setEditForm] = useState({ orderId: '', quantity: '', employeeId: '' });
   const [editEmployees, setEditEmployees] = useState([]);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -180,6 +181,14 @@ export default function WashingOrderPage() {
     });
     return Array.from(map.values());
   }, [ownLogs]);
+
+  const filteredOwnLogs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return sortedOwnLogs;
+    return sortedOwnLogs.filter(
+      (log) => String(log.orderId || '').toLowerCase().includes(q) || log.staffName.toLowerCase().includes(q)
+    );
+  }, [sortedOwnLogs, search]);
 
   const openEditModal = async (log) => {
     setEditingLog(log);
@@ -445,7 +454,26 @@ export default function WashingOrderPage() {
 
       {/* ORDERS — the individual Order ID list behind the Daily Totals above */}
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
-        <h3 className="text-md font-bold text-slate-800 dark:text-white mb-4">{label} Orders</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h3 className="text-md font-bold text-slate-800 dark:text-white">{label} Orders</h3>
+          {ownLogs.length > 0 && (
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
+              <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+              <input
+                type="text"
+                placeholder="Search by order ID or staff..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+              />
+              {search && (
+                <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
             <thead>
@@ -465,14 +493,14 @@ export default function WashingOrderPage() {
                     Loading...
                   </td>
                 </tr>
-              ) : sortedOwnLogs.length === 0 ? (
+              ) : filteredOwnLogs.length === 0 ? (
                 <tr>
                   <td colSpan={user?.branch ? 5 : 6} className="text-center py-6 text-slate-400 dark:text-ink-500">
-                    No orders found in this date range.
+                    {sortedOwnLogs.length === 0 ? 'No orders found in this date range.' : `No orders match "${search}".`}
                   </td>
                 </tr>
               ) : (
-                sortedOwnLogs.map((log) => (
+                filteredOwnLogs.map((log) => (
                   <tr key={log.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                     <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">
                       #{log.orderId}

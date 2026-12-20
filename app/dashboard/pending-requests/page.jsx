@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search } from 'lucide-react';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -28,6 +28,7 @@ export default function PendingRequestsPage() {
   const [editOrderForm, setEditOrderForm] = useState({ orderId: '', quantity: '', shift: 'SHIFT_1', employeeId: '', durationMinutes: '' });
   const [editOrderEmployees, setEditOrderEmployees] = useState([]);
   const [savingOrderEdit, setSavingOrderEdit] = useState(false);
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -97,6 +98,14 @@ export default function PendingRequestsPage() {
       (log) => log.id !== approvingRequest.id && duplicateKey(log) === duplicateKey(approvingRequest)
     );
   }, [approvingRequest, todaysLogs]);
+
+  const filteredTodaysLogs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return todaysLogs;
+    return todaysLogs.filter(
+      (item) => String(item.orderId || '').toLowerCase().includes(q) || item.staffName.toLowerCase().includes(q)
+    );
+  }, [todaysLogs, search]);
 
   const logsTotals = useMemo(() => {
     return todaysLogs.reduce(
@@ -268,16 +277,35 @@ export default function PendingRequestsPage() {
       </div>
 
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-gradient-to-br from-brand-50 to-brand-100 dark:from-brand-900/40 dark:to-brand-800/40 text-brand-600 dark:text-brand-300 rounded-xl border border-brand-100 dark:border-brand-700">
-            <ClipboardList size={20} />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-gradient-to-br from-brand-50 to-brand-100 dark:from-brand-900/40 dark:to-brand-800/40 text-brand-600 dark:text-brand-300 rounded-xl border border-brand-100 dark:border-brand-700">
+              <ClipboardList size={20} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-800 dark:text-white">Today&apos;s Logs</h2>
+              <p className="text-xs text-slate-500 dark:text-ink-400">
+                {user?.department === 'IRONING' ? 'Ironing' : 'Washing'} orders registered today — edit or delete if needed.
+              </p>
+            </div>
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-slate-800 dark:text-white">Today&apos;s Logs</h2>
-            <p className="text-xs text-slate-500 dark:text-ink-400">
-              {user?.department === 'IRONING' ? 'Ironing' : 'Washing'} orders registered today — edit or delete if needed.
-            </p>
-          </div>
+          {todaysLogs.length > 0 && (
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
+              <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+              <input
+                type="text"
+                placeholder="Search by order ID or staff..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+              />
+              {search && (
+                <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {reportLoading ? (
@@ -296,14 +324,16 @@ export default function PendingRequestsPage() {
                 </tr>
               </thead>
               <tbody>
-                {todaysLogs.length === 0 ? (
+                {filteredTodaysLogs.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="text-center py-6 text-slate-400 dark:text-ink-500">
-                      No logs registered today for {user?.branch} branch yet.
+                      {todaysLogs.length === 0
+                        ? `No logs registered today for ${user?.branch} branch yet.`
+                        : `No logs match "${search}".`}
                     </td>
                   </tr>
                 ) : (
-                  groupLogsByStaff(todaysLogs).flatMap((group) =>
+                  groupLogsByStaff(filteredTodaysLogs).flatMap((group) =>
                     group.orders.map((item, idx) => (
                       <tr key={item.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                         <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">

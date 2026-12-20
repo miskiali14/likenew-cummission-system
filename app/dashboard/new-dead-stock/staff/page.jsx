@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, UserPlus, Trash2, Building, AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { Loader2, UserPlus, Trash2, Building, AlertCircle, CheckCircle2, X, Search } from 'lucide-react';
 
 export default function NewDeadStockStaffPage() {
   const router = useRouter();
@@ -12,6 +12,7 @@ export default function NewDeadStockStaffPage() {
   const [showModal, setShowModal] = useState(false);
   const [notification, setNotification] = useState(null);
   const [formData, setFormData] = useState({ name: '', branch: 'HQ' });
+  const [search, setSearch] = useState('');
 
   const showToast = (type, message) => {
     setNotification({ type, message });
@@ -59,6 +60,12 @@ export default function NewDeadStockStaffPage() {
       showToast('error', err.response?.data?.message || 'An error occurred while saving');
     }
   };
+
+  const filteredStaff = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return staff;
+    return staff.filter((s) => s.name.toLowerCase().includes(q));
+  }, [staff, search]);
 
   const handleDelete = async (id) => {
     if (!confirm('Remove this name from the dropdown?')) return;
@@ -108,6 +115,24 @@ export default function NewDeadStockStaffPage() {
         </button>
       </div>
 
+      {!loading && staff.length > 0 && (
+        <div className="flex items-center gap-2 bg-white dark:bg-ink-800 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 max-w-sm">
+          <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search by name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition">
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="bg-white dark:bg-ink-800 rounded-xl shadow-sm border border-gray-100 dark:border-ink-700 overflow-hidden">
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading data...</span></div>
@@ -121,14 +146,14 @@ export default function NewDeadStockStaffPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-ink-700 text-sm text-gray-700 dark:text-ink-300">
-              {staff.length === 0 ? (
+              {filteredStaff.length === 0 ? (
                 <tr>
                   <td colSpan={3} className="p-6 text-center text-gray-400 dark:text-ink-500 text-sm">
-                    No one added yet.
+                    {staff.length === 0 ? 'No one added yet.' : `No one matches "${search}".`}
                   </td>
                 </tr>
               ) : (
-                staff.map((s) => (
+                filteredStaff.map((s) => (
                   <tr key={s.id} className="hover:bg-gray-50/50 dark:hover:bg-ink-700/40 transition">
                     <td className="p-4 font-medium text-gray-900 dark:text-white">{s.name}</td>
                     <td className="p-4">

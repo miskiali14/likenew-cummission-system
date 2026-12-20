@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Sparkles, Trash2, AlertCircle, CheckCircle2, X, Flame } from 'lucide-react';
+import { Loader2, Sparkles, Trash2, AlertCircle, CheckCircle2, X, Flame, Search } from 'lucide-react';
 
 const emptyForm = { customerName: '', phone: '', snapUsername: '', streakDays: '30', branch: 'HQ', date: '' };
 
@@ -16,6 +16,7 @@ export default function StreakDiscountsPage() {
   const [formData, setFormData] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
   const [notification, setNotification] = useState(null);
+  const [search, setSearch] = useState('');
 
   const isAdmin = user?.role === 'ADMIN';
   // Everyone who can log a claim sees every branch's claims — a customer can
@@ -77,6 +78,17 @@ export default function StreakDiscountsPage() {
       setSubmitting(false);
     }
   };
+
+  const filteredClaims = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return claims;
+    return claims.filter(
+      (c) =>
+        c.customerName.toLowerCase().includes(q) ||
+        (c.phone || '').toLowerCase().includes(q) ||
+        (c.snapUsername || '').toLowerCase().includes(q)
+    );
+  }, [claims, search]);
 
   const handleDelete = async (id) => {
     if (!confirm('Delete this claim? The customer will be able to claim again immediately.')) return;
@@ -202,8 +214,8 @@ export default function StreakDiscountsPage() {
         </form>
       </div>
 
-      {canSeeAllBranches && (
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {canSeeAllBranches && (
           <select
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
@@ -213,17 +225,34 @@ export default function StreakDiscountsPage() {
             <option value="HQ">HQ</option>
             <option value="KM5">KM5</option>
           </select>
-        </div>
-      )}
+        )}
+        {claims.length > 0 && (
+          <div className="flex items-center gap-2 bg-white dark:bg-ink-800 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[220px]">
+            <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+            <input
+              type="text"
+              placeholder="Search by name, phone, or Snapchat..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+            />
+            {search && (
+              <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Claims table */}
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl overflow-hidden shadow-sm">
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading data...</span></div>
-        ) : claims.length === 0 ? (
+        ) : filteredClaims.length === 0 ? (
           <div className="p-10 text-center text-slate-400 dark:text-ink-500 text-sm flex flex-col items-center gap-2">
             <Flame size={28} className="text-slate-300 dark:text-ink-600" />
-            No streak discount claims logged yet.
+            {claims.length === 0 ? 'No streak discount claims logged yet.' : `No claims match "${search}".`}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -241,7 +270,7 @@ export default function StreakDiscountsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100 dark:divide-ink-700 text-sm text-gray-700 dark:text-ink-300">
-                {claims.map((c) => (
+                {filteredClaims.map((c) => (
                   <tr key={c.id} className="hover:bg-gray-50/50 dark:hover:bg-ink-700/40 transition">
                     <td className="p-4 font-medium text-gray-900 dark:text-white">{c.customerName}</td>
                     <td className="p-4 text-gray-600 dark:text-ink-300">{c.snapUsername || <span className="text-slate-300 dark:text-ink-600">—</span>}</td>

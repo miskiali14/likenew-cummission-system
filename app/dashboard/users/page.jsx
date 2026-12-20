@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, UserPlus, Trash2, Shield, Building, AlertCircle, CheckCircle2, X, KeyRound } from 'lucide-react';
+import { Loader2, UserPlus, Trash2, Shield, Building, AlertCircle, CheckCircle2, X, KeyRound, Search } from 'lucide-react';
 
 // Roles that can be scoped to a single branch OR left unscoped ("All
 // Branches" -> branch = null), working/viewing both KM5 and HQ combined.
@@ -18,6 +18,7 @@ export default function UsersPage() {
   const [notification, setNotification] = useState(null);
   const [passwordTarget, setPasswordTarget] = useState(null);
   const [newPassword, setNewPassword] = useState('');
+  const [search, setSearch] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -75,6 +76,14 @@ export default function UsersPage() {
       setLoading(false);
     }
   };
+
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) => (u.fullName || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q)
+    );
+  }, [users, search]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -151,6 +160,24 @@ export default function UsersPage() {
         </button>
       </div>
 
+      {!loading && users.length > 0 && (
+        <div className="flex items-center gap-2 bg-white dark:bg-ink-800 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 max-w-sm">
+          <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search by name or email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition">
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="bg-white dark:bg-ink-800 rounded-xl shadow-sm border border-gray-100 dark:border-ink-700 overflow-hidden">
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading data...</span></div>
@@ -167,7 +194,14 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-ink-700 text-sm text-gray-700 dark:text-ink-300">
-              {users.map((u) => (
+              {filteredUsers.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-gray-400 dark:text-ink-500 text-sm">
+                    No users match &quot;{search}&quot;.
+                  </td>
+                </tr>
+              )}
+              {filteredUsers.map((u) => (
                 <tr key={u.id} className="hover:bg-gray-50/50 dark:hover:bg-ink-700/40 transition">
                   <td className="p-4 font-medium text-gray-900 dark:text-white">{u.fullName}</td>
                   <td className="p-4 text-gray-500 dark:text-ink-400">{u.email}</td>

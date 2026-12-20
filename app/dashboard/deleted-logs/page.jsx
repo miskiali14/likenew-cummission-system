@@ -1,15 +1,16 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Trash2, Inbox } from 'lucide-react';
+import { Loader2, Trash2, Inbox, Search, X } from 'lucide-react';
 
 export default function DeletedLogsPage() {
   const router = useRouter();
   const [authLoading, setAuthLoading] = useState(true);
   const [deletedLogs, setDeletedLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -44,6 +45,17 @@ export default function DeletedLogsPage() {
     if (!authLoading) fetchDeletedLogs();
   }, [authLoading, fetchDeletedLogs]);
 
+  const filteredDeletedLogs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return deletedLogs;
+    return deletedLogs.filter(
+      (row) =>
+        (row.staffName || '').toLowerCase().includes(q) ||
+        String(row.orderId || '').toLowerCase().includes(q) ||
+        (row.deletedBy || '').toLowerCase().includes(q)
+    );
+  }, [deletedLogs, search]);
+
   if (authLoading) {
     return (
       <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500">
@@ -62,16 +74,34 @@ export default function DeletedLogsPage() {
         </p>
       </div>
 
+      {!loading && deletedLogs.length > 0 && (
+        <div className="flex items-center gap-2 bg-white dark:bg-ink-800 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 max-w-sm">
+          <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search by staff, order ID, or who deleted it..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition">
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500">
             <Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" />
             <span className="text-sm font-medium">Loading...</span>
           </div>
-        ) : deletedLogs.length === 0 ? (
+        ) : filteredDeletedLogs.length === 0 ? (
           <div className="py-10 flex flex-col items-center gap-2 text-slate-400 dark:text-ink-500 text-sm">
             <Inbox size={28} className="text-slate-300 dark:text-ink-600" />
-            No orders have been deleted yet.
+            {deletedLogs.length === 0 ? 'No orders have been deleted yet.' : `No deleted orders match "${search}".`}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -88,7 +118,7 @@ export default function DeletedLogsPage() {
                 </tr>
               </thead>
               <tbody>
-                {deletedLogs.map((row) => (
+                {filteredDeletedLogs.map((row) => (
                   <tr key={row.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                     <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">
                       #{row.orderId}

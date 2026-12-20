@@ -13,7 +13,7 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import { Loader2, Inbox, DollarSign, Calendar, Download, TrendingUp, Package, X, User, Printer } from 'lucide-react';
+import { Loader2, Inbox, DollarSign, Calendar, Download, TrendingUp, Package, X, User, Printer, Search } from 'lucide-react';
 import { calculateOrderCommission } from '@/lib/commission';
 import { findDuplicateOrderKeys, getCommissionCountedIds } from '@/lib/duplicates';
 
@@ -48,6 +48,7 @@ export default function FinancialReportPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [rows, setRows] = useState([]);
+  const [staffSearch, setStaffSearch] = useState('');
 
   // Personal Staff Report — pick one employee, independent date range, full
   // order-by-order breakdown, downloadable on its own.
@@ -60,6 +61,7 @@ export default function FinancialReportPage() {
   const [personalDateTo, setPersonalDateTo] = useState('');
   const [personalLogs, setPersonalLogs] = useState([]);
   const [personalLoading, setPersonalLoading] = useState(false);
+  const [personalSearch, setPersonalSearch] = useState('');
   // Every order in this employee's branch & department (all staff, not just
   // this one) over the same date range — used to catch duplicates that exist
   // BETWEEN staff members, e.g. two different people both registering #123.
@@ -164,6 +166,16 @@ export default function FinancialReportPage() {
     );
   }, [personalLogs, commissionCountedIds]);
 
+  // Only narrows the per-order table below — the summary tiles and Overall
+  // Total footer stay scoped to the full selection.
+  const filteredPersonalLogs = useMemo(() => {
+    const q = personalSearch.trim().toLowerCase();
+    if (!q) return personalLogs;
+    return personalLogs.filter(
+      (log) => String(log.orderId || '').toLowerCase().includes(q) || log.staffName.toLowerCase().includes(q)
+    );
+  }, [personalLogs, personalSearch]);
+
   const personalDateRangeLabel = personalDateFrom && personalDateTo && personalDateFrom !== personalDateTo
     ? `${personalDateFrom}_to_${personalDateTo}`
     : (personalDateFrom || personalDateTo || 'all');
@@ -227,6 +239,14 @@ export default function FinancialReportPage() {
   const rankedByCommission = useMemo(() => {
     return [...rows].sort((a, b) => (b.commissionEarned || 0) - (a.commissionEarned || 0));
   }, [rows]);
+
+  // Only narrows the "Staff Ranked by Commission Earned" table below — the
+  // charts and Overall Total footer stay scoped to everyone.
+  const filteredRankedByCommission = useMemo(() => {
+    const q = staffSearch.trim().toLowerCase();
+    if (!q) return rankedByCommission;
+    return rankedByCommission.filter((r) => r.staffName.toLowerCase().includes(q));
+  }, [rankedByCommission, staffSearch]);
 
   const dateRangeLabel = dateFrom && dateTo && dateFrom !== dateTo
     ? `${dateFrom}_to_${dateTo}`
@@ -417,7 +437,26 @@ export default function FinancialReportPage() {
 
           {/* Ranked staff table, sorted by commission earned */}
           <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-slate-700 dark:text-ink-200">Staff Ranked by Commission Earned</h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-sm font-bold text-slate-700 dark:text-ink-200">Staff Ranked by Commission Earned</h3>
+              {rankedByCommission.length > 3 && (
+                <div className="no-print flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[180px]">
+                  <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+                  <input
+                    type="text"
+                    placeholder="Search staff name..."
+                    value={staffSearch}
+                    onChange={(e) => setStaffSearch(e.target.value)}
+                    className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+                  />
+                  {staffSearch && (
+                    <button onClick={() => setStaffSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-ink-700">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
@@ -432,9 +471,16 @@ export default function FinancialReportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rankedByCommission.map((r, idx) => (
+                  {filteredRankedByCommission.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-6 text-center text-slate-400 dark:text-ink-500">
+                        No staff match &quot;{staffSearch}&quot;.
+                      </td>
+                    </tr>
+                  )}
+                  {filteredRankedByCommission.map((r) => (
                     <tr key={`${r.staffName}-${r.branch}-${r.department}`} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50/80 dark:hover:bg-ink-700/40 transition">
-                      <td className="py-3 px-3 text-slate-400 dark:text-ink-500 font-semibold">{idx + 1}</td>
+                      <td className="py-3 px-3 text-slate-400 dark:text-ink-500 font-semibold">{rankedByCommission.indexOf(r) + 1}</td>
                       <td className="py-3 px-3 font-semibold text-slate-800 dark:text-white">{r.staffName}</td>
                       <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{r.branch}</td>
                       <td className="py-3 px-3">
@@ -606,6 +652,24 @@ export default function FinancialReportPage() {
               </div>
             </div>
 
+            {isAllStaffSelected && personalLogs.length > 3 && (
+              <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 max-w-sm">
+                <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+                <input
+                  type="text"
+                  placeholder="Search by order ID or staff..."
+                  value={personalSearch}
+                  onChange={(e) => setPersonalSearch(e.target.value)}
+                  className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+                />
+                {personalSearch && (
+                  <button onClick={() => setPersonalSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                    <X size={15} />
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-ink-700">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
@@ -621,7 +685,14 @@ export default function FinancialReportPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {personalLogs.map((log) => (
+                  {filteredPersonalLogs.length === 0 && (
+                    <tr>
+                      <td colSpan={isAllStaffSelected ? 7 : 5} className="py-6 text-center text-slate-400 dark:text-ink-500">
+                        No orders match &quot;{personalSearch}&quot;.
+                      </td>
+                    </tr>
+                  )}
+                  {filteredPersonalLogs.map((log) => (
                     <tr key={log.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50/80 dark:hover:bg-ink-700/40 transition">
                       <td className="py-3 px-3 font-extrabold text-slate-900 dark:text-white">
                         #{log.orderId}

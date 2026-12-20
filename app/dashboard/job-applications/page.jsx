@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
 import {
-  Loader2, FileText, Users, Download, X, ExternalLink, CheckCircle2, Trash2,
+  Loader2, FileText, Users, Download, X, ExternalLink, CheckCircle2, Trash2, Search,
 } from 'lucide-react';
 
 const exportToCSV = (filename, rows) => {
@@ -114,6 +114,7 @@ export default function JobApplicationsPage() {
   const [applications, setApplications] = useState([]);
   const [roleFilter, setRoleFilter] = useState('All');
   const [selected, setSelected] = useState(null);
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
@@ -169,6 +170,17 @@ export default function JobApplicationsPage() {
     [applications]
   );
 
+  const filteredSorted = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return sorted;
+    return sorted.filter(
+      (a) =>
+        a.fullName.toLowerCase().includes(q) ||
+        (a.phone || '').toLowerCase().includes(q) ||
+        (a.email || '').toLowerCase().includes(q)
+    );
+  }, [sorted, search]);
+
   return (
     <div className="p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -188,6 +200,21 @@ export default function JobApplicationsPage() {
             <option key={r} value={r}>{r}</option>
           ))}
         </select>
+        <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[220px]">
+          <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search by name, phone, or email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+              <X size={15} />
+            </button>
+          )}
+        </div>
         {sorted.length > 0 && (
           <button
             onClick={() =>
@@ -267,7 +294,14 @@ export default function JobApplicationsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {sorted.map((a) => (
+                  {filteredSorted.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-6 text-center text-slate-400 dark:text-ink-500">
+                        No applicants match &quot;{search}&quot;.
+                      </td>
+                    </tr>
+                  )}
+                  {filteredSorted.map((a) => (
                     <tr key={a.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50/80 dark:hover:bg-ink-700/40 transition">
                       <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{new Date(a.createdAt).toISOString().split('T')[0]}</td>
                       <td className="py-3 px-3 font-semibold text-slate-800 dark:text-white">{a.fullName}</td>

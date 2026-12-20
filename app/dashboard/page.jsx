@@ -38,7 +38,8 @@ import {
   Calendar,
   X,
   Printer,
-  Split
+  Split,
+  Search
 } from 'lucide-react';
 
 const BRANCHES = [
@@ -60,6 +61,8 @@ export default function DashboardPage() {
   // Independent date filter for "All Registered Logs" — defaults to showing
   // every date; Admin can narrow it down to one specific day.
   const [allLogsDate, setAllLogsDate] = useState('');
+  const [allLogsSearch, setAllLogsSearch] = useState('');
+  const [todaysLogsSearch, setTodaysLogsSearch] = useState('');
   // Date range filter for the top stat cards + Registration Analytics chart —
   // defaults to showing every date.
   const [analyticsDateFrom, setAnalyticsDateFrom] = useState('');
@@ -442,6 +445,25 @@ export default function DashboardPage() {
   // double-registration in the log tables below.
   const duplicateOrderKeys = useMemo(() => findDuplicateOrderKeys(logs), [logs]);
 
+  // Only narrows the "All Registered Logs" table below — CSV export still
+  // uses the full `logs` list regardless of this search.
+  const filteredLogs = useMemo(() => {
+    const q = allLogsSearch.trim().toLowerCase();
+    if (!q) return logs;
+    return logs.filter(
+      (item) => String(item.orderId || '').toLowerCase().includes(q) || item.staffName.toLowerCase().includes(q)
+    );
+  }, [logs, allLogsSearch]);
+
+  // Only narrows the SALES/QC "Today's Logs" table below.
+  const filteredTodaysLogs = useMemo(() => {
+    const q = todaysLogsSearch.trim().toLowerCase();
+    if (!q) return logs;
+    return logs.filter(
+      (item) => String(item.orderId || '').toLowerCase().includes(q) || item.staffName.toLowerCase().includes(q)
+    );
+  }, [logs, todaysLogsSearch]);
+
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
@@ -805,6 +827,21 @@ export default function DashboardPage() {
                       All Dates
                     </button>
                   )}
+                  <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3 py-2 min-w-[190px]">
+                    <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+                    <input
+                      type="text"
+                      placeholder="Search order ID or staff..."
+                      value={allLogsSearch}
+                      onChange={(e) => setAllLogsSearch(e.target.value)}
+                      className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+                    />
+                    {allLogsSearch && (
+                      <button onClick={() => setAllLogsSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                        <X size={15} />
+                      </button>
+                    )}
+                  </div>
                   {logs.length > 0 && (
                     <button
                       onClick={() =>
@@ -846,14 +883,14 @@ export default function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {logs.length === 0 ? (
+                    {filteredLogs.length === 0 ? (
                       <tr>
                         <td colSpan="9" className="text-center py-6 text-slate-400 dark:text-ink-500">
-                          No log records found.
+                          {logs.length === 0 ? 'No log records found.' : `No logs match "${allLogsSearch}".`}
                         </td>
                       </tr>
                     ) : (
-                      groupLogsByStaff(logs).flatMap((group) =>
+                      groupLogsByStaff(filteredLogs).flatMap((group) =>
                         group.orders.map((item, idx) => (
                           <tr key={item.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40 transition">
                             <td className="py-3 px-3 font-extrabold text-slate-900 dark:text-white text-base">
@@ -1126,9 +1163,28 @@ export default function DashboardPage() {
 
             {/* LOGS LIST FOR STAFF */}
             <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
-              <h3 className="text-md font-bold text-slate-800 dark:text-white mb-4">
-                Today's Logs — {user?.branch ? `${currentBranch} Branch` : 'KM5 & HQ'} ({user?.role === 'QUALITY_CONTROL' ? 'Ironing' : 'Washing'})
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <h3 className="text-md font-bold text-slate-800 dark:text-white">
+                  Today's Logs — {user?.branch ? `${currentBranch} Branch` : 'KM5 & HQ'} ({user?.role === 'QUALITY_CONTROL' ? 'Ironing' : 'Washing'})
+                </h3>
+                {logs.length > 0 && (
+                  <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
+                    <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+                    <input
+                      type="text"
+                      placeholder="Search by order ID or staff..."
+                      value={todaysLogsSearch}
+                      onChange={(e) => setTodaysLogsSearch(e.target.value)}
+                      className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+                    />
+                    {todaysLogsSearch && (
+                      <button onClick={() => setTodaysLogsSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                        <X size={15} />
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-sm">
@@ -1143,14 +1199,16 @@ export default function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {logs.length === 0 ? (
+                    {filteredTodaysLogs.length === 0 ? (
                       <tr>
                         <td colSpan={user?.branch ? 5 : 6} className="text-center py-6 text-slate-400 dark:text-ink-500">
-                          No logs registered today for {user?.branch ? `${currentBranch} branch` : 'KM5 & HQ'} yet.
+                          {logs.length === 0
+                            ? `No logs registered today for ${user?.branch ? `${currentBranch} branch` : 'KM5 & HQ'} yet.`
+                            : `No logs match "${todaysLogsSearch}".`}
                         </td>
                       </tr>
                     ) : (
-                      groupLogsByStaff(logs).flatMap((group) =>
+                      groupLogsByStaff(filteredTodaysLogs).flatMap((group) =>
                         group.orders.map((item, idx) => (
                           <tr key={item.id} className="border-b border-slate-100 dark:border-ink-700 hover:bg-slate-50 dark:hover:bg-ink-700/40">
                             <td className="py-3 px-2 font-extrabold text-slate-900 dark:text-white text-base">

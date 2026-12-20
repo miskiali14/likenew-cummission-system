@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, CheckCircle2, Inbox, UserCheck } from 'lucide-react';
+import { Loader2, CheckCircle2, Inbox, UserCheck, Search, X } from 'lucide-react';
 
 export default function ApprovalLogPage() {
   const router = useRouter();
@@ -18,6 +18,7 @@ export default function ApprovalLogPage() {
   // date filter in the app.
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [search, setSearch] = useState('');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -74,10 +75,18 @@ export default function ApprovalLogPage() {
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [dateFilteredApprovals]);
 
-  const filteredApprovals = useMemo(() => {
+  const approverFilteredApprovals = useMemo(() => {
     if (selectedApprover === 'ALL') return dateFilteredApprovals;
     return dateFilteredApprovals.filter((row) => (row.assignedBy || 'Unknown') === selectedApprover);
   }, [dateFilteredApprovals, selectedApprover]);
+
+  const filteredApprovals = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return approverFilteredApprovals;
+    return approverFilteredApprovals.filter(
+      (row) => row.staffName.toLowerCase().includes(q) || String(row.orderId || '').toLowerCase().includes(q)
+    );
+  }, [approverFilteredApprovals, search]);
 
   if (authLoading) {
     return (
@@ -143,6 +152,24 @@ export default function ApprovalLogPage() {
           </div>
         )}
       </div>
+
+      {!loading && approvals.length > 0 && (
+        <div className="flex items-center gap-2 bg-white dark:bg-ink-800 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 max-w-sm">
+          <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+          <input
+            type="text"
+            placeholder="Search by staff name or order ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+          />
+          {search && (
+            <button onClick={() => setSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition">
+              <X size={15} />
+            </button>
+          )}
+        </div>
+      )}
 
       {!loading && byApprover.length > 0 && (
         <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
