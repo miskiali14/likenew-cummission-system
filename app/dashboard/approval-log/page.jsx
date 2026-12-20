@@ -13,6 +13,11 @@ export default function ApprovalLogPage() {
   // 'ALL' or one approver's assignedBy name — filters the table below;
   // the "By Approver" summary always shows every approver regardless.
   const [selectedApprover, setSelectedApprover] = useState('ALL');
+  // Empty string = no bound on that side. Filters by the order's own date
+  // (row.date), not approvedAt, so it lines up with every other report's
+  // date filter in the app.
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -47,11 +52,19 @@ export default function ApprovalLogPage() {
     if (!authLoading) fetchApprovals();
   }, [authLoading, fetchApprovals]);
 
+  const dateFilteredApprovals = useMemo(() => {
+    return approvals.filter((row) => {
+      if (dateFrom && row.date < dateFrom) return false;
+      if (dateTo && row.date > dateTo) return false;
+      return true;
+    });
+  }, [approvals, dateFrom, dateTo]);
+
   // Per-approver counts — assignedBy holds the approver's own name, set at
   // the moment they approved the request (see app/api/logs/[id]/approve).
   const byApprover = useMemo(() => {
     const map = new Map();
-    approvals.forEach((row) => {
+    dateFilteredApprovals.forEach((row) => {
       const key = row.assignedBy || 'Unknown';
       if (!map.has(key)) map.set(key, { name: key, count: 0, totalQuantity: 0 });
       const entry = map.get(key);
@@ -59,12 +72,12 @@ export default function ApprovalLogPage() {
       entry.totalQuantity += Number(row.quantity || 0);
     });
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
-  }, [approvals]);
+  }, [dateFilteredApprovals]);
 
   const filteredApprovals = useMemo(() => {
-    if (selectedApprover === 'ALL') return approvals;
-    return approvals.filter((row) => (row.assignedBy || 'Unknown') === selectedApprover);
-  }, [approvals, selectedApprover]);
+    if (selectedApprover === 'ALL') return dateFilteredApprovals;
+    return dateFilteredApprovals.filter((row) => (row.assignedBy || 'Unknown') === selectedApprover);
+  }, [dateFilteredApprovals, selectedApprover]);
 
   if (authLoading) {
     return (
@@ -84,21 +97,49 @@ export default function ApprovalLogPage() {
             Every staff request ever approved — who approved it, and when.
           </p>
         </div>
-        {!loading && byApprover.length > 0 && (
-          <div>
-            <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Approver</label>
-            <select
-              value={selectedApprover}
-              onChange={(e) => setSelectedApprover(e.target.value)}
-              className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
-            >
-              <option value="ALL">All Approvers</option>
-              {byApprover.map((row) => (
-                <option key={row.name} value={row.name}>
-                  {row.name}
-                </option>
-              ))}
-            </select>
+        {!loading && approvals.length > 0 && (
+          <div className="flex flex-wrap items-end gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">From</label>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">To</label>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <button
+                onClick={() => { setDateFrom(''); setDateTo(''); }}
+                className="px-3 py-2.5 text-xs font-semibold text-slate-500 dark:text-ink-400 hover:text-brand-600 dark:hover:text-brand-400"
+              >
+                Clear dates
+              </button>
+            )}
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Approver</label>
+              <select
+                value={selectedApprover}
+                onChange={(e) => setSelectedApprover(e.target.value)}
+                className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">All Approvers</option>
+                {byApprover.map((row) => (
+                  <option key={row.name} value={row.name}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         )}
       </div>
@@ -153,7 +194,7 @@ export default function ApprovalLogPage() {
             <Inbox size={28} className="text-slate-300 dark:text-ink-600" />
             {approvals.length === 0
               ? 'No staff requests have been approved yet.'
-              : `No approvals found for ${selectedApprover}.`}
+              : 'No approvals match the selected filters.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
