@@ -8,19 +8,39 @@ import { requireAuth } from '@/lib/auth';
 // (see app/api/logs/route.js / app/api/logs/[id]/approve/route.js) — every
 // other creation path either requires a registrar or is the Viewer's
 // Washing Order page. Admin only, newest first.
+//
+// `dateFrom`/`dateTo` (optional, on the log's own `date`) are applied here
+// in the DB query rather than client-side — most approvals predate the
+// `approvedAt` column and sit at `null`, and Postgres sorts NULLs FIRST on
+// a `desc` order by default, so a plain `take` cap was silently filled with
+// old untracked rows and recent real approvals never made it into the
+// response at all. `nulls: 'last'` fixes that for the no-date-filter view;
+// filtering by `date` in the query (uncapped) is what actually makes any
+// chosen date reliable regardless of how many approvals exist overall.
 export async function GET(request) {
   const auth = requireAuth(request, ['ADMIN']);
   if (auth.response) return auth.response;
 
   try {
+    const { searchParams } = new URL(request.url);
+    const dateFrom = searchParams.get('dateFrom') || '';
+    const dateTo = searchParams.get('dateTo') || '';
+
+    const where = {
+      status: 'APPROVED',
+      registrarId: null,
+      isWashingOrderEntry: false,
+    };
+    if (dateFrom || dateTo) {
+      where.date = {};
+      if (dateFrom) where.date.gte = dateFrom;
+      if (dateTo) where.date.lte = dateTo;
+    }
+
     const approvals = await prisma.log.findMany({
-      where: {
-        status: 'APPROVED',
-        registrarId: null,
-        isWashingOrderEntry: false,
-      },
-      orderBy: [{ approvedAt: 'desc' }, { createdAt: 'desc' }],
-      take: 500,
+      where,
+      orderBy: [{ approvedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
+      ...(dateFrom || dateTo ? {} : { take: 500 }),
     });
 
     return NextResponse.json(approvals);

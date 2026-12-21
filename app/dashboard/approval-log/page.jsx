@@ -37,10 +37,14 @@ export default function ApprovalLogPage() {
     setAuthLoading(false);
   }, [router]);
 
-  const fetchApprovals = useCallback(async () => {
+  const fetchApprovals = useCallback(async (from, to) => {
     setLoading(true);
     try {
-      const res = await API.get('/logs/approvals');
+      const params = new URLSearchParams();
+      if (from) params.set('dateFrom', from);
+      if (to) params.set('dateTo', to);
+      const qs = params.toString();
+      const res = await API.get(`/logs/approvals${qs ? `?${qs}` : ''}`);
       setApprovals(res.data || []);
     } catch (err) {
       console.error('Failed to load approval log:', err);
@@ -50,22 +54,15 @@ export default function ApprovalLogPage() {
   }, []);
 
   useEffect(() => {
-    if (!authLoading) fetchApprovals();
-  }, [authLoading, fetchApprovals]);
-
-  const dateFilteredApprovals = useMemo(() => {
-    return approvals.filter((row) => {
-      if (dateFrom && row.date < dateFrom) return false;
-      if (dateTo && row.date > dateTo) return false;
-      return true;
-    });
-  }, [approvals, dateFrom, dateTo]);
+    if (!authLoading) fetchApprovals(dateFrom, dateTo);
+  }, [authLoading, dateFrom, dateTo, fetchApprovals]);
 
   // Per-approver counts — assignedBy holds the approver's own name, set at
   // the moment they approved the request (see app/api/logs/[id]/approve).
+  // `approvals` is already scoped to the selected date range by the server.
   const byApprover = useMemo(() => {
     const map = new Map();
-    dateFilteredApprovals.forEach((row) => {
+    approvals.forEach((row) => {
       const key = row.assignedBy || 'Unknown';
       if (!map.has(key)) map.set(key, { name: key, count: 0, totalQuantity: 0 });
       const entry = map.get(key);
@@ -73,12 +70,12 @@ export default function ApprovalLogPage() {
       entry.totalQuantity += Number(row.quantity || 0);
     });
     return Array.from(map.values()).sort((a, b) => b.count - a.count);
-  }, [dateFilteredApprovals]);
+  }, [approvals]);
 
   const approverFilteredApprovals = useMemo(() => {
-    if (selectedApprover === 'ALL') return dateFilteredApprovals;
-    return dateFilteredApprovals.filter((row) => (row.assignedBy || 'Unknown') === selectedApprover);
-  }, [dateFilteredApprovals, selectedApprover]);
+    if (selectedApprover === 'ALL') return approvals;
+    return approvals.filter((row) => (row.assignedBy || 'Unknown') === selectedApprover);
+  }, [approvals, selectedApprover]);
 
   const filteredApprovals = useMemo(() => {
     const q = search.trim().toLowerCase();
