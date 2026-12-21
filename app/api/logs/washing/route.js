@@ -5,9 +5,9 @@ import { resolveBranch } from '@/lib/branch';
 import { todayStr } from '@/lib/date';
 
 // Washing Logs — Sales, Viewer, APPROVER (washing-scoped, read-only) &
-// Admin. Sales/APPROVER only ever see today's orders. Viewer can pick a
-// date range (defaults to today); Admin sees full history here too (they
-// also have "All Registered Logs" for that).
+// Admin. Sales/Viewer/APPROVER can all pick a date range and default to
+// today when none is given; Admin sees full history here too (they also
+// have "All Registered Logs" for that).
 export async function GET(request) {
   const auth = requireAuth(request, ['ADMIN', 'SALES', 'VIEWER', 'APPROVER']);
   if (auth.response) return auth.response;
@@ -31,18 +31,14 @@ export async function GET(request) {
     const whereClause = { department: 'WASHING', status: 'APPROVED' };
     if (branch) whereClause.branch = branch;
 
-    if (auth.user.role === 'SALES' || auth.user.role === 'APPROVER') {
+    const dateFrom = searchParams.get('dateFrom');
+    const dateTo = searchParams.get('dateTo');
+    if (dateFrom || dateTo) {
+      whereClause.date = {};
+      if (dateFrom) whereClause.date.gte = dateFrom;
+      if (dateTo) whereClause.date.lte = dateTo;
+    } else if (auth.user.role !== 'ADMIN') {
       whereClause.date = todayStr();
-    } else if (auth.user.role === 'VIEWER' || auth.user.role === 'ADMIN') {
-      const dateFrom = searchParams.get('dateFrom');
-      const dateTo = searchParams.get('dateTo');
-      if (dateFrom || dateTo) {
-        whereClause.date = {};
-        if (dateFrom) whereClause.date.gte = dateFrom;
-        if (dateTo) whereClause.date.lte = dateTo;
-      } else if (auth.user.role === 'VIEWER') {
-        whereClause.date = todayStr();
-      }
     }
 
     const logs = await prisma.log.findMany({

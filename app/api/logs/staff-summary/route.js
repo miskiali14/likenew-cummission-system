@@ -7,15 +7,15 @@ import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
 
 // Staff Summary Controller — Admin, Sales, QC, Viewer, Reports Viewer,
-// APPROVER (read-only, their own department). Sales/QC/APPROVER can only
-// ever see today's report. Viewer, Reports Viewer and Admin can all pick a
-// single date or a date range (e.g. the 1st through the 20th of a month);
-// Viewer defaults to today when no range is given.
+// APPROVER (read-only, their own department). Sales/QC/Viewer/APPROVER can
+// all pick a single date or a date range and default to today when none is
+// given; Admin and Reports Viewer can also pick a date/range but default to
+// full history when none is given.
 export async function GET(request) {
   const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'REPORTS_VIEWER', 'APPROVER']);
   if (auth.response) return auth.response;
   const user = auth.user;
-  const canPickDate = user.role === 'ADMIN' || user.role === 'VIEWER' || user.role === 'REPORTS_VIEWER';
+  const defaultsToToday = user.role === 'SALES' || user.role === 'QUALITY_CONTROL' || user.role === 'VIEWER' || user.role === 'APPROVER';
 
   try {
     const { searchParams } = new URL(request.url);
@@ -26,9 +26,9 @@ export async function GET(request) {
       (user.role === 'VIEWER' || user.role === 'APPROVER') && user.department
         ? user.department
         : searchParams.get('department');
-    const date = canPickDate ? searchParams.get('date') : todayStr();
-    const dateFrom = canPickDate ? searchParams.get('dateFrom') : null;
-    const dateTo = canPickDate ? searchParams.get('dateTo') : null;
+    const date = searchParams.get('date');
+    const dateFrom = searchParams.get('dateFrom');
+    const dateTo = searchParams.get('dateTo');
 
     const whereClause = { status: 'APPROVED' };
     if (branch) whereClause.branch = branch;
@@ -39,7 +39,7 @@ export async function GET(request) {
       if (dateTo) whereClause.date.lte = dateTo;
     } else if (date) {
       whereClause.date = date;
-    } else if (user.role === 'VIEWER') {
+    } else if (defaultsToToday) {
       whereClause.date = todayStr();
     }
 
