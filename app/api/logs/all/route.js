@@ -17,7 +17,11 @@ export async function GET(request) {
     const dateTo = searchParams.get('dateTo');
     const employeeId = searchParams.get('employeeId');
 
-    const whereClause = { status: 'APPROVED' };
+    // A Washing Order entry (see app/dashboard/washing-order/page.jsx) is
+    // tracked only on that page's own report — kept out of every other
+    // view in the system, including this one, so it never looks like the
+    // named employee's own registered/commission order history.
+    const whereClause = { status: 'APPROVED', isWashingOrderEntry: false };
     if (branch) whereClause.branch = branch;
     if (department && department !== 'All') whereClause.department = department;
     if (employeeId) whereClause.employeeId = employeeId;

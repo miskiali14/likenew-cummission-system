@@ -16,7 +16,10 @@ export async function GET(request) {
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
 
-    const whereClause = { status: 'APPROVED' };
+    // A Washing Order entry (see app/dashboard/washing-order/page.jsx) is
+    // tracked only on that page's own report — excluded here too so these
+    // top-line stats reflect genuine registered/commission-pipeline orders.
+    const whereClause = { status: 'APPROVED', isWashingOrderEntry: false };
     if (branch) whereClause.branch = branch;
     if (dateFrom || dateTo) {
       whereClause.date = {};

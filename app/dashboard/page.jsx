@@ -331,12 +331,14 @@ export default function DashboardPage() {
         const combined = [...(washingRes.data || []), ...(ironingRes.data || [])].sort(
           (a, b) => new Date(b.createdAt) - new Date(a.createdAt)
         );
-        setLogs(combined);
+        // Washing Order entries (see app/dashboard/washing-order/page.jsx)
+        // stay on that page's own report only — never shown here.
+        setLogs(combined.filter((log) => !log.isWashingOrderEntry));
       } else {
         const dept = user.role === 'VIEWER' ? user.department : user.role;
         const endpoint = dept === 'IRONING' || dept === 'QUALITY_CONTROL' ? '/logs/ironing' : '/logs/washing';
         const res = await API.get(`${endpoint}?branch=${currentBranch}${dateParams}`);
-        setLogs(res.data || []);
+        setLogs((res.data || []).filter((log) => !log.isWashingOrderEntry));
       }
     } catch (err) {
       console.error('Error fetching logs:', err);

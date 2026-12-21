@@ -30,7 +30,12 @@ export async function GET(request) {
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
 
-    const whereClause = { status: 'APPROVED' };
+    // A Washing Order entry (see app/dashboard/washing-order/page.jsx) is
+    // tracked only on that page's own report — never in any staff
+    // performance/commission summary, since it's a raw piece-count
+    // calculator, not a claim that the named employee submitted or earned
+    // anything through the normal flow.
+    const whereClause = { status: 'APPROVED', isWashingOrderEntry: false };
     if (branch) whereClause.branch = branch;
     if (department && department !== 'All') whereClause.department = department;
     if (dateFrom || dateTo) {

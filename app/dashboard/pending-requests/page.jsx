@@ -80,7 +80,9 @@ export default function PendingRequestsPage() {
         API.get(`${endpoint}?${dateParams}`),
         API.get(`/logs/staff-summary?department=${user.department}${dateParams}`),
       ]);
-      setTodaysLogs(logsRes.data || []);
+      // Washing Order entries (see app/dashboard/washing-order/page.jsx)
+      // stay on that page's own report only — never shown here.
+      setTodaysLogs((logsRes.data || []).filter((log) => !log.isWashingOrderEntry));
       setStaffSummary(summaryRes.data || []);
     } catch (err) {
       console.error('Failed to load report data:', err);
