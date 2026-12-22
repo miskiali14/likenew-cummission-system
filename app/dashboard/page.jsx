@@ -215,11 +215,14 @@ export default function DashboardPage() {
   const branchLabel = user?.branch || (user?.role === 'VIEWER' ? 'KM5 & HQ' : currentBranch);
   const currentDept =
     user?.role === 'QUALITY_CONTROL' ? 'IRONING' : user?.role === 'VIEWER' ? (user?.department || 'WASHING') : 'WASHING';
-  // True for Sales/QC (who always create logs). A "full access" Viewer
-  // (canManageLogs) registers new orders on their own dedicated page
-  // (/dashboard/washing-order) instead — this only gates the Register New
-  // Log form here and the Employee/Registrar fetch below.
-  const canCreateLogs = user?.role !== 'ADMIN' && user?.role !== 'VIEWER';
+  // Nobody creates logs from this page anymore: Admin/Viewer never did;
+  // Sales/QC no longer do either, now that STAFF submits their own
+  // requests (via /dashboard/my-logs) for an APPROVER to review. A "full
+  // access" Viewer (canManageLogs) still registers on its own dedicated
+  // page (/dashboard/washing-order). Kept as a named flag (always false)
+  // rather than deleting the Register New Log form/Employee/Registrar
+  // fetch outright, in case Sales/QC need this back.
+  const canCreateLogs = false;
   // Sales/QC can only edit or delete orders registered today; Admin has no such limit.
   const todayStr = new Date().toISOString().split('T')[0];
 

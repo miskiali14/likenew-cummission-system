@@ -4,13 +4,15 @@ import { requireAuth } from '@/lib/auth';
 import { ROLE_DEPARTMENT_MAP } from '@/lib/branch';
 import { todayStr } from '@/lib/date';
 
-// Register a new log — Admin, Sales, QC, a bespoke "full access" Viewer
-// (canManageLogs), and STAFF (submitting their own request for Sales/QC to
-// approve — see the STAFF branch below). Sales/QC/that Viewer can only
-// register orders dated today; Admin may backdate (e.g. entering missed
-// paperwork).
+// Register a new log — Admin, a bespoke "full access" Viewer
+// (canManageLogs), and STAFF (submitting their own request for an APPROVER
+// to review — see the STAFF branch below). That Viewer can only register
+// orders dated today; Admin may backdate (e.g. entering missed paperwork).
+// Sales/QC no longer register logs directly — now that STAFF accounts
+// submit their own requests and an APPROVER reviews them, Sales/QC has no
+// remaining need to enter orders themselves.
 export async function POST(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'STAFF']);
+  const auth = requireAuth(request, ['ADMIN', 'VIEWER', 'STAFF']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
