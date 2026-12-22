@@ -5,9 +5,10 @@ import { resolveBranch } from '@/lib/branch';
 
 // Pending staff requests waiting on approval — APPROVER (one branch + one
 // department, same shape as a Sales/QC account, but dedicated solely to
-// this) or Admin (sees everything, filterable).
+// this), or Admin/Reports Viewer (sees everything, filterable; Reports
+// Viewer is read-only here — see app/dashboard/pending-requests/page.jsx).
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'APPROVER']);
+  const auth = requireAuth(request, ['ADMIN', 'APPROVER', 'REPORTS_VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 

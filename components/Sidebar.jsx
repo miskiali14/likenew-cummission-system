@@ -260,6 +260,9 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
               </div>
               <NavLink href="/dashboard/financial-report" icon={Wallet} label="Financial Report" isActive={isActive('/dashboard/financial-report')} />
               <NavLink href="/dashboard/reports" icon={Printer} label="Print Reports" isActive={isActive('/dashboard/reports')} />
+              <NavLink href="/dashboard/pending-requests" icon={Hourglass} label="Pending Requests" isActive={isActive('/dashboard/pending-requests')} />
+              <NavLink href="/dashboard/approval-log" icon={UserCheck} label="Approval Log" isActive={isActive('/dashboard/approval-log')} />
+              <NavLink href="/dashboard/deleted-logs" icon={Trash2} label="Deleted Orders" isActive={isActive('/dashboard/deleted-logs')} />
             </>
           )}
 

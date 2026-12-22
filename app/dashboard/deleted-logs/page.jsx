@@ -21,7 +21,7 @@ export default function DeletedLogsPage() {
     }
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
-      if (parsedUser.role !== 'ADMIN') {
+      if (parsedUser.role !== 'ADMIN' && parsedUser.role !== 'REPORTS_VIEWER') {
         router.push('/dashboard');
         return;
       }

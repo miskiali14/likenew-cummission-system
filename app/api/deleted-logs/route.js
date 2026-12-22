@@ -4,9 +4,9 @@ import { requireAuth } from '@/lib/auth';
 
 // Read-only audit trail of every Log ever deleted (see the DELETE handler
 // in app/api/logs/[id]/route.js, which writes one of these right before
-// the actual delete) — Admin only, newest first.
+// the actual delete) — Admin and Reports Viewer, newest first.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN']);
+  const auth = requireAuth(request, ['ADMIN', 'REPORTS_VIEWER']);
   if (auth.response) return auth.response;
 
   try {

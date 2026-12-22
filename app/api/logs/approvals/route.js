@@ -7,7 +7,7 @@ import { requireAuth } from '@/lib/auth';
 // kind with registrarId null and isWashingOrderEntry false while APPROVED
 // (see app/api/logs/route.js / app/api/logs/[id]/approve/route.js) — every
 // other creation path either requires a registrar or is the Viewer's
-// Washing Order page. Admin only, newest first.
+// Washing Order page. Admin and Reports Viewer, newest first.
 //
 // `dateFrom`/`dateTo` (optional, on the log's own `date`) are applied here
 // in the DB query rather than client-side — most approvals predate the
@@ -18,7 +18,7 @@ import { requireAuth } from '@/lib/auth';
 // filtering by `date` in the query (uncapped) is what actually makes any
 // chosen date reliable regardless of how many approvals exist overall.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN']);
+  const auth = requireAuth(request, ['ADMIN', 'REPORTS_VIEWER']);
   if (auth.response) return auth.response;
 
   try {

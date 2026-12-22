@@ -45,7 +45,7 @@ export default function PendingRequestsPage() {
     }
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
-      if (parsedUser.role !== 'APPROVER' && parsedUser.role !== 'ADMIN') {
+      if (parsedUser.role !== 'APPROVER' && parsedUser.role !== 'ADMIN' && parsedUser.role !== 'REPORTS_VIEWER') {
         router.push('/dashboard');
         return;
       }
@@ -71,18 +71,29 @@ export default function PendingRequestsPage() {
   }, [user, fetchRequests]);
 
   const fetchReportData = useCallback(async () => {
-    if (!user?.department) return;
+    if (!user) return;
     setReportLoading(true);
     try {
-      const endpoint = user.department === 'IRONING' ? '/logs/ironing' : '/logs/washing';
       const dateParams = `&dateFrom=${dateFrom || ''}&dateTo=${dateTo || ''}`;
-      const [logsRes, summaryRes] = await Promise.all([
-        API.get(`${endpoint}?${dateParams}`),
-        API.get(`/logs/staff-summary?department=${user.department}${dateParams}`),
-      ]);
+      // Admin/Reports Viewer have no single department (they see both
+      // Washing and Ironing combined, same as the Viewer's Branch Overview
+      // with no department assigned) — an Approver always has exactly one.
+      let logsCombined;
+      if (!user.department) {
+        const [washingRes, ironingRes] = await Promise.all([
+          API.get(`/logs/washing?${dateParams}`),
+          API.get(`/logs/ironing?${dateParams}`),
+        ]);
+        logsCombined = [...(washingRes.data || []), ...(ironingRes.data || [])];
+      } else {
+        const endpoint = user.department === 'IRONING' ? '/logs/ironing' : '/logs/washing';
+        const res = await API.get(`${endpoint}?${dateParams}`);
+        logsCombined = res.data || [];
+      }
+      const summaryRes = await API.get(`/logs/staff-summary?department=${user.department || 'All'}${dateParams}`);
       // Washing Order entries (see app/dashboard/washing-order/page.jsx)
       // stay on that page's own report only — never shown here.
-      setTodaysLogs((logsRes.data || []).filter((log) => !log.isWashingOrderEntry));
+      setTodaysLogs(logsCombined.filter((log) => !log.isWashingOrderEntry));
       setStaffSummary(summaryRes.data || []);
     } catch (err) {
       console.error('Failed to load report data:', err);
@@ -94,6 +105,11 @@ export default function PendingRequestsPage() {
   useEffect(() => {
     if (user) fetchReportData();
   }, [user, fetchReportData]);
+
+  // Reports Viewer gets the same full, all-branch visibility as Admin on
+  // this page, but can't approve/reject or edit/delete — view-only, same
+  // as its existing Financial Report / Print Reports access.
+  const isReadOnly = user?.role === 'REPORTS_VIEWER';
 
   const duplicateOrderKeys = useMemo(() => findDuplicateOrderKeys(todaysLogs), [todaysLogs]);
 
@@ -223,7 +239,9 @@ export default function PendingRequestsPage() {
       <div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Pending Requests</h1>
         <p className="text-sm text-gray-500 dark:text-ink-400">
-          Orders staff submitted themselves — approve to count them, or reject to send them back.
+          {isReadOnly
+            ? 'Orders staff submitted themselves, awaiting Sales/QC review.'
+            : 'Orders staff submitted themselves — approve to count them, or reject to send them back.'}
         </p>
       </div>
 
@@ -265,20 +283,22 @@ export default function PendingRequestsPage() {
                     </>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => openApprovePopup(req)}
-                    className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                  >
-                    <Check size={14} /> Approve
-                  </button>
-                  <button
-                    onClick={() => handleReject(req.id)}
-                    className="flex items-center gap-1 bg-slate-100 dark:bg-ink-700 hover:bg-red-50 dark:hover:bg-red-900/30 text-slate-600 dark:text-ink-300 hover:text-red-600 dark:hover:text-red-400 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-                  >
-                    <X size={14} /> Reject
-                  </button>
-                </div>
+                {!isReadOnly && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => openApprovePopup(req)}
+                      className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                    >
+                      <Check size={14} /> Approve
+                    </button>
+                    <button
+                      onClick={() => handleReject(req.id)}
+                      className="flex items-center gap-1 bg-slate-100 dark:bg-ink-700 hover:bg-red-50 dark:hover:bg-red-900/30 text-slate-600 dark:text-ink-300 hover:text-red-600 dark:hover:text-red-400 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+                    >
+                      <X size={14} /> Reject
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -358,19 +378,20 @@ export default function PendingRequestsPage() {
               <thead>
                 <tr className="border-b border-slate-200 dark:border-ink-700 text-slate-500 dark:text-ink-400 text-xs uppercase">
                   <th className="py-3 px-2">Order ID</th>
+                  {!user?.branch && <th className="py-3 px-2">Branch</th>}
                   <th className="py-3 px-2">Staff</th>
                   <th className="py-3 px-2">Qty</th>
                   <th className="py-3 px-2">Duration (Min)</th>
                   <th className="py-3 px-2">Assigned By</th>
-                  <th className="py-3 px-2">Action</th>
+                  {!isReadOnly && <th className="py-3 px-2">Action</th>}
                 </tr>
               </thead>
               <tbody>
                 {filteredTodaysLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="text-center py-6 text-slate-400 dark:text-ink-500">
+                    <td colSpan={5 + (!user?.branch ? 1 : 0) + (!isReadOnly ? 1 : 0)} className="text-center py-6 text-slate-400 dark:text-ink-500">
                       {todaysLogs.length === 0
-                        ? `No logs found for ${user?.branch} branch in this date range.`
+                        ? `No logs found${user?.branch ? ` for ${user.branch} branch` : ''} in this date range.`
                         : `No logs match "${search}".`}
                     </td>
                   </tr>
@@ -391,6 +412,9 @@ export default function PendingRequestsPage() {
                             </span>
                           )}
                         </td>
+                        {!user?.branch && (
+                          <td className="py-3 px-2 text-slate-600 dark:text-ink-300">{item.branch}</td>
+                        )}
                         {idx === 0 && (
                           <td className="py-3 px-2 align-top" rowSpan={group.orders.length}>
                             {group.staffName}
@@ -412,24 +436,26 @@ export default function PendingRequestsPage() {
                           )}
                         </td>
                         <td className="py-3 px-2 text-slate-500 dark:text-ink-400">{item.assignedBy}</td>
-                        <td className="py-3 px-2">
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => openEditOrderModal(item)}
-                              className="p-1 text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 rounded"
-                              title="Edit Order"
-                            >
-                              <Edit2 size={16} />
-                            </button>
-                            <button
-                              onClick={() => handleDeleteLog(item.id)}
-                              className="p-1 text-slate-400 dark:text-ink-500 hover:text-red-600 dark:hover:text-red-400 rounded"
-                              title="Delete Order"
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </td>
+                        {!isReadOnly && (
+                          <td className="py-3 px-2">
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => openEditOrderModal(item)}
+                                className="p-1 text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 rounded"
+                                title="Edit Order"
+                              >
+                                <Edit2 size={16} />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteLog(item.id)}
+                                className="p-1 text-slate-400 dark:text-ink-500 hover:text-red-600 dark:hover:text-red-400 rounded"
+                                title="Delete Order"
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     ))
                   )
@@ -438,11 +464,10 @@ export default function PendingRequestsPage() {
               {todaysLogs.length > 0 && (
                 <tfoot className="bg-slate-100/80 dark:bg-ink-700/60 font-bold border-t border-slate-300 dark:border-ink-600">
                   <tr>
-                    <td colSpan="2" className="py-3 px-2 text-slate-800 dark:text-white">Total ({todaysLogs.length} Orders):</td>
+                    <td colSpan={!user?.branch ? 3 : 2} className="py-3 px-2 text-slate-800 dark:text-white">Total ({todaysLogs.length} Orders):</td>
                     <td className="py-3 px-2 text-emerald-700">{logsTotals.totalQuantity} Pcs</td>
                     <td className="py-3 px-2 text-brand-800">{logsTotals.totalMinutes} Min</td>
-                    <td></td>
-                    <td></td>
+                    {!isReadOnly && <td></td>}
                   </tr>
                 </tfoot>
               )}
@@ -454,9 +479,9 @@ export default function PendingRequestsPage() {
       {!reportLoading && (
         <StaffSummaryReport
           staffSummary={staffSummary}
-          title={`${user?.branch} Branch Report — ${dateFrom || dateTo ? 'Selected Range' : 'Today'} (${user?.department === 'IRONING' ? 'Ironing' : 'Washing'})`}
-          subtitle={`How everyone in your branch is performing${dateFrom || dateTo ? '' : ' today'}`}
-          showBranchColumn={false}
+          title={`${user?.branch || 'KM5 & HQ'} Branch Report — ${dateFrom || dateTo ? 'Selected Range' : 'Today'} (${user?.department ? (user.department === 'IRONING' ? 'Ironing' : 'Washing') : 'Washing & Ironing'})`}
+          subtitle={`How everyone${user?.branch ? ' in your branch' : ''} is performing${dateFrom || dateTo ? '' : ' today'}`}
+          showBranchColumn={!user?.branch}
         />
       )}
 
