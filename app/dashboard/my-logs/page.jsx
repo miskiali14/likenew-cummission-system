@@ -128,6 +128,18 @@ export default function MyLogsPage() {
     [dailyTotals]
   );
 
+  // Status/Split counts for the selected date range — lets a staff member
+  // see at a glance how many of their own requests are still awaiting
+  // review, same breakdown Sales/QC/Admin see on Pending Requests.
+  const rangeStatusTotals = useMemo(
+    () => ({
+      totalPending: rangeRequests.filter((r) => r.status === 'PENDING').length,
+      totalApproved: rangeRequests.filter((r) => r.status === 'APPROVED').length,
+      totalSplit: rangeRequests.filter((r) => r.isSplitOrder).length,
+    }),
+    [rangeRequests]
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -275,6 +287,42 @@ export default function MyLogsPage() {
             </button>
           </div>
         </form>
+      </div>
+
+      {/* STATUS OVERVIEW — same breakdown Sales/QC/Admin see on Pending
+          Requests, scoped to this staff member's own requests and the
+          selected date range below. */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-amber-600" />
+          <div className="p-3 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/40 dark:to-amber-800/40 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-100 dark:border-amber-800">
+            <Hourglass size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Pending</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{rangeStatusTotals.totalPending}</h3>
+          </div>
+        </div>
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-emerald-600" />
+          <div className="p-3 bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/40 dark:to-emerald-800/40 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-100 dark:border-emerald-800">
+            <CheckCircle2 size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Approved</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{rangeStatusTotals.totalApproved}</h3>
+          </div>
+        </div>
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-400 to-blue-600" />
+          <div className="p-3 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/40 dark:to-blue-800/40 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-100 dark:border-blue-800">
+            <Split size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Split</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{rangeStatusTotals.totalSplit}</h3>
+          </div>
+        </div>
       </div>
 
       {/* MY ORDER REPORT — Daily Totals, same format the Viewer's Washing
