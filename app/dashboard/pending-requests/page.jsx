@@ -35,6 +35,7 @@ export default function PendingRequestsPage() {
   const [editOrderEmployees, setEditOrderEmployees] = useState([]);
   const [savingOrderEdit, setSavingOrderEdit] = useState(false);
   const [search, setSearch] = useState('');
+  const [pendingSearch, setPendingSearch] = useState('');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -57,14 +58,14 @@ export default function PendingRequestsPage() {
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await API.get('/logs/pending');
+      const res = await API.get(`/logs/pending?dateFrom=${dateFrom || ''}&dateTo=${dateTo || ''}`);
       setRequests(res.data || []);
     } catch (err) {
       console.error('Failed to load pending requests:', err);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [dateFrom, dateTo]);
 
   useEffect(() => {
     if (user) fetchRequests();
@@ -110,6 +111,16 @@ export default function PendingRequestsPage() {
   // this page, but can't approve/reject or edit/delete — view-only, same
   // as its existing Financial Report / Print Reports access.
   const isReadOnly = user?.role === 'REPORTS_VIEWER';
+
+  const filteredRequests = useMemo(() => {
+    const q = pendingSearch.trim().toLowerCase();
+    if (!q) return requests;
+    return requests.filter(
+      (req) =>
+        String(req.orderId || '').toLowerCase().includes(q) ||
+        (req.employee?.name || req.staffName || '').toLowerCase().includes(q)
+    );
+  }, [requests, pendingSearch]);
 
   const duplicateOrderKeys = useMemo(() => findDuplicateOrderKeys(todaysLogs), [todaysLogs]);
 
@@ -245,17 +256,70 @@ export default function PendingRequestsPage() {
         </p>
       </div>
 
-      <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm">
+      <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
+            <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">From</span>
+              <input
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
+              />
+            </div>
+            <span className="w-3 h-px bg-slate-300 dark:bg-ink-600" />
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">To</span>
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <button
+                onClick={() => { setDateFrom(''); setDateTo(''); }}
+                title="Clear date range — show every pending request"
+                className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+          {requests.length > 0 && (
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
+              <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
+              <input
+                type="text"
+                placeholder="Search by order ID or staff..."
+                value={pendingSearch}
+                onChange={(e) => setPendingSearch(e.target.value)}
+                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none w-full"
+              />
+              {pendingSearch && (
+                <button onClick={() => setPendingSearch('')} className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition shrink-0">
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading...</span></div>
-        ) : requests.length === 0 ? (
+        ) : filteredRequests.length === 0 ? (
           <div className="py-10 flex flex-col items-center gap-2 text-slate-400 dark:text-ink-500 text-sm">
             <Inbox size={28} className="text-slate-300 dark:text-ink-600" />
-            No pending requests right now.
+            {requests.length === 0
+              ? (dateFrom || dateTo ? 'No pending requests in this date range.' : 'No pending requests right now.')
+              : `No pending requests match "${pendingSearch}".`}
           </div>
         ) : (
           <div className="space-y-3">
-            {requests.map((req) => (
+            {filteredRequests.map((req) => (
               <div
                 key={req.id}
                 className="flex flex-wrap items-center justify-between gap-3 bg-amber-50/60 dark:bg-amber-900/10 border border-amber-100 dark:border-amber-900/40 rounded-xl p-3"

@@ -15,11 +15,21 @@ export async function GET(request) {
   try {
     const { searchParams } = new URL(request.url);
     const branch = resolveBranch(user, searchParams);
+    const dateFrom = searchParams.get('dateFrom');
+    const dateTo = searchParams.get('dateTo');
 
     const whereClause = { status: 'PENDING' };
     if (branch) whereClause.branch = branch;
     if (user.role === 'APPROVER') {
       whereClause.department = user.department;
+    }
+    // Unfiltered by default — a request stays PENDING (and backlogged here)
+    // until it's reviewed, so it should surface regardless of date unless
+    // the reviewer narrows it down on purpose.
+    if (dateFrom || dateTo) {
+      whereClause.date = {};
+      if (dateFrom) whereClause.date.gte = dateFrom;
+      if (dateTo) whereClause.date.lte = dateTo;
     }
 
     const logs = await prisma.log.findMany({
