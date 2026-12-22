@@ -517,6 +517,9 @@ export default function MyLogsPage() {
               <tr><td className="p-2.5 border border-slate-200">Total Orders</td><td className="p-2.5 border border-slate-200 text-right">{rangeTotals.totalOrders}</td></tr>
               <tr><td className="p-2.5 border border-slate-200">Total Pieces</td><td className="p-2.5 border border-slate-200 text-right">{rangeTotals.totalQuantity}</td></tr>
               <tr><td className="p-2.5 border border-slate-200">Total Commission</td><td className="p-2.5 border border-slate-200 text-right">${rangeTotals.commissionEarned.toFixed(2)}</td></tr>
+              <tr><td className="p-2.5 border border-slate-200">Total Pending</td><td className="p-2.5 border border-slate-200 text-right">{rangeStatusTotals.totalPending}</td></tr>
+              <tr><td className="p-2.5 border border-slate-200">Total Approved</td><td className="p-2.5 border border-slate-200 text-right">{rangeStatusTotals.totalApproved}</td></tr>
+              <tr><td className="p-2.5 border border-slate-200">Total Split</td><td className="p-2.5 border border-slate-200 text-right">{rangeStatusTotals.totalSplit}</td></tr>
             </tbody>
           </table>
         </section>
