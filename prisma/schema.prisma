@@ -305,6 +305,13 @@ model DeletedLog {
   deletedByRole       Role
   deletedAt           DateTime   @default(now())
 
+  // Only set when an Approver/Admin rejects a PENDING STAFF request (see
+  // the DELETE handler in app/api/logs/[id]/route.js) — null for every
+  // ordinary delete of an already-APPROVED log, which has no "reason" to
+  // give. A rejection is always a deleted row with status: PENDING, so
+  // app/api/rejected-logs/route.js finds them by that alone.
+  rejectReason        String?
+
   @@index([deletedAt])
 }
 

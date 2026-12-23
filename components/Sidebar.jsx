@@ -31,6 +31,7 @@ import {
   Hourglass,
   Trash2,
   UserCheck,
+  XCircle,
 } from 'lucide-react';
 
 function NavLink({ href, icon: Icon, label, isActive, onClose, indent }) {
@@ -145,6 +146,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
                 <NavLink href="/dashboard/reports" icon={Printer} label="Print Reports" isActive={isActive('/dashboard/reports')} indent />
                 <NavLink href="/dashboard/pending-requests" icon={Hourglass} label="Pending Requests" isActive={isActive('/dashboard/pending-requests')} indent />
                 <NavLink href="/dashboard/approval-log" icon={UserCheck} label="Approval Log" isActive={isActive('/dashboard/approval-log')} indent />
+                <NavLink href="/dashboard/rejected-requests" icon={XCircle} label="Rejected Requests" isActive={isActive('/dashboard/rejected-requests')} indent />
                 <NavLink href="/dashboard/deleted-logs" icon={Trash2} label="Deleted Orders" isActive={isActive('/dashboard/deleted-logs')} indent />
               </NavGroup>
 
@@ -283,6 +285,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
                 <Hourglass size={14} /> Approvals
               </div>
               <NavLink href="/dashboard/pending-requests" icon={Hourglass} label="Pending Requests" isActive={isActive('/dashboard/pending-requests')} />
+              <NavLink href="/dashboard/rejected-requests" icon={XCircle} label="Rejected Requests" isActive={isActive('/dashboard/rejected-requests')} />
             </>
           )}
 

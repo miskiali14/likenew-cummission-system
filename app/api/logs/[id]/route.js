@@ -128,6 +128,16 @@ export async function DELETE(request, { params }) {
 
     const { id } = await params;
 
+    // A rejection (deleting a PENDING request) includes a reason; an
+    // ordinary delete of an already-approved order has no body at all.
+    let rejectReason = null;
+    try {
+      const body = await request.json();
+      rejectReason = body?.reason?.trim() || null;
+    } catch {
+      // no JSON body sent — fine, most deletes don't include one
+    }
+
     const existingLog = await prisma.log.findUnique({ where: { id } });
     if (!existingLog) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
@@ -200,6 +210,7 @@ export async function DELETE(request, { params }) {
           originalCreatedAt: existingLog.createdAt,
           deletedBy: user.fullName,
           deletedByRole: user.role,
+          rejectReason: existingLog.status === 'PENDING' ? rejectReason : null,
         },
       }),
       prisma.log.delete({ where: { id } }),

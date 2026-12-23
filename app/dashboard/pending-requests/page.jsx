@@ -29,6 +29,14 @@ export default function PendingRequestsPage() {
   const [approveDuration, setApproveDuration] = useState('');
   const [approving, setApproving] = useState(false);
 
+  // The request currently open in the Reject popup — null when closed.
+  // A reason is required, kept in Rejected Requests (see
+  // app/dashboard/rejected-requests/page.jsx) so a rejection is never a
+  // silent disappearance.
+  const [rejectingRequest, setRejectingRequest] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+
   // The already-approved order currently open in the Edit modal — null when closed.
   const [editingOrderLog, setEditingOrderLog] = useState(null);
   const [editOrderForm, setEditOrderForm] = useState({ orderId: '', quantity: '', shift: 'SHIFT_1', employeeId: '', durationMinutes: '' });
@@ -185,13 +193,22 @@ export default function PendingRequestsPage() {
     }
   };
 
-  const handleReject = async (requestId) => {
-    if (!confirm('Reject this request? It will be removed — the staff member will need to resubmit.')) return;
+  const openRejectPopup = (req) => {
+    setRejectingRequest(req);
+    setRejectReason('');
+  };
+
+  const confirmReject = async () => {
+    if (!rejectReason.trim()) return;
+    setRejecting(true);
     try {
-      await API.delete(`/logs/${requestId}`);
+      await API.delete(`/logs/${rejectingRequest.id}`, { data: { reason: rejectReason.trim() } });
+      setRejectingRequest(null);
       fetchRequests();
     } catch (err) {
       alert(err.response?.data?.message || 'An error occurred while rejecting this request');
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -404,7 +421,7 @@ export default function PendingRequestsPage() {
                       <Check size={14} /> Approve
                     </button>
                     <button
-                      onClick={() => handleReject(req.id)}
+                      onClick={() => openRejectPopup(req)}
                       className="flex items-center gap-1 bg-slate-100 dark:bg-ink-700 hover:bg-red-50 dark:hover:bg-red-900/30 text-slate-600 dark:text-ink-300 hover:text-red-600 dark:hover:text-red-400 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
                     >
                       <X size={14} /> Reject
@@ -755,6 +772,61 @@ export default function PendingRequestsPage() {
               >
                 <Check size={16} />
                 <span>{approving ? 'Approving...' : 'Approved'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REJECT POPUP — a reason is required and kept in Rejected Requests
+          (see app/dashboard/rejected-requests/page.jsx), so a rejection is
+          never a silent disappearance. */}
+      {rejectingRequest && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-white dark:bg-ink-800 rounded-2xl shadow-xl w-full max-w-sm p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 rounded-xl border border-red-100 dark:border-red-800">
+                <X size={18} />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-slate-800 dark:text-white">Reject #{rejectingRequest.orderId}</h2>
+                <p className="text-xs text-slate-500 dark:text-ink-400">
+                  {rejectingRequest.employee?.name || rejectingRequest.staffName} · {rejectingRequest.quantity} Pcs
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">
+                Reason
+              </label>
+              <textarea
+                autoFocus
+                rows={3}
+                placeholder="Why is this being rejected?"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-red-500 focus:outline-none resize-none"
+              />
+              <p className="text-xs text-slate-400 dark:text-ink-500 mt-1">
+                The staff member will need to resubmit. This reason is saved in Rejected Requests.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setRejectingRequest(null)}
+                className="px-4 py-2 text-sm font-semibold text-slate-600 dark:text-ink-300 hover:bg-slate-100 dark:hover:bg-ink-700 rounded-xl transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmReject}
+                disabled={!rejectReason.trim() || rejecting}
+                className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <X size={16} />
+                <span>{rejecting ? 'Rejecting...' : 'Reject'}</span>
               </button>
             </div>
           </div>
