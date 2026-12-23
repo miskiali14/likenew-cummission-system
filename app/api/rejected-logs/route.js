@@ -13,16 +13,25 @@ export async function GET(request) {
   const { user } = auth;
 
   try {
+    const { searchParams } = new URL(request.url);
+    const dateFrom = searchParams.get('dateFrom') || '';
+    const dateTo = searchParams.get('dateTo') || '';
+
     const whereClause = { status: 'PENDING' };
     if (user.role === 'APPROVER') {
       whereClause.branch = user.branch;
       whereClause.department = user.department;
     }
+    if (dateFrom || dateTo) {
+      whereClause.date = {};
+      if (dateFrom) whereClause.date.gte = dateFrom;
+      if (dateTo) whereClause.date.lte = dateTo;
+    }
 
     const rejectedLogs = await prisma.deletedLog.findMany({
       where: whereClause,
       orderBy: { deletedAt: 'desc' },
-      take: 300,
+      ...(dateFrom || dateTo ? {} : { take: 300 }),
     });
 
     return NextResponse.json(rejectedLogs);
