@@ -119,6 +119,10 @@ export default function PendingRequestsPage() {
   // this page, but can't approve/reject or edit/delete — view-only, same
   // as its existing Financial Report / Print Reports access.
   const isReadOnly = user?.role === 'REPORTS_VIEWER';
+  // An Approver's only removal action is Reject (on a pending request,
+  // above) — deleting an already-approved order in Today's Logs is now
+  // Admin-only (see the matching check in app/api/logs/[id]/route.js).
+  const canDeleteApprovedLogs = user?.role === 'ADMIN';
 
   const filteredRequests = useMemo(() => {
     const q = pendingSearch.trim().toLowerCase();
@@ -575,13 +579,15 @@ export default function PendingRequestsPage() {
                               >
                                 <Edit2 size={16} />
                               </button>
-                              <button
-                                onClick={() => handleDeleteLog(item.id)}
-                                className="p-1 text-slate-400 dark:text-ink-500 hover:text-red-600 dark:hover:text-red-400 rounded"
-                                title="Delete Order"
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              {canDeleteApprovedLogs && (
+                                <button
+                                  onClick={() => handleDeleteLog(item.id)}
+                                  className="p-1 text-slate-400 dark:text-ink-500 hover:text-red-600 dark:hover:text-red-400 rounded"
+                                  title="Delete Order"
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              )}
                             </div>
                           </td>
                         )}

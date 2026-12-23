@@ -151,6 +151,14 @@ export async function DELETE(request, { params }) {
         { status: 403 }
       );
     }
+    // An Approver's only removal action is rejecting a pending request —
+    // deleting an already-approved order is an Admin-only correction now.
+    if (existingLog.status !== 'PENDING' && user.role === 'APPROVER') {
+      return NextResponse.json(
+        { message: 'An Approver can only reject pending requests, not delete an already-approved order' },
+        { status: 403 }
+      );
+    }
 
     if (user.role === 'APPROVER') {
       if (existingLog.branch !== user.branch || existingLog.department !== user.department) {
