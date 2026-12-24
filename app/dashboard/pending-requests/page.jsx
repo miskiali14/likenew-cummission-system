@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search, Calendar, CheckCircle2 } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search, Calendar, CheckCircle2, Printer } from 'lucide-react';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -279,8 +279,24 @@ export default function PendingRequestsPage() {
     );
   }
 
+  const pendingDateRangeLabel = dateFrom || dateTo ? `${dateFrom || '…'} to ${dateTo || '…'}` : 'All dates';
+
   return (
     <div className="p-6 space-y-6">
+      <style>{`
+        .print-only { display: none; }
+        @media print {
+          aside, .no-print { display: none !important; }
+          .print-only { display: block !important; }
+          main { margin: 0 !important; padding: 0 !important; width: 100% !important; }
+          body { background: #fff !important; }
+          .print-page { box-shadow: none !important; border: none !important; padding: 0 !important; overflow: visible !important; }
+          table { break-inside: auto; }
+          tr { break-inside: avoid; }
+        }
+      `}</style>
+
+      <div className="no-print space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Pending Requests</h1>
         <p className="text-sm text-gray-500 dark:text-ink-400">
@@ -374,6 +390,14 @@ export default function PendingRequestsPage() {
                 </button>
               )}
             </div>
+          )}
+          {filteredRequests.length > 0 && (
+            <button
+              onClick={() => window.print()}
+              className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-4 py-2 text-sm font-medium transition"
+            >
+              <Printer size={16} /> Print / Save as PDF
+            </button>
           )}
         </div>
 
@@ -619,6 +643,55 @@ export default function PendingRequestsPage() {
           showBranchColumn={!user?.branch}
         />
       )}
+      </div>
+
+      {/* PRINT-ONLY — just the still-pending requests (see the Print button
+          above the Pending list), not Today's Logs or the Staff Summary. */}
+      <div className="print-only print-page bg-white p-8 space-y-6 text-slate-800">
+        <div>
+          <p className="text-xs font-bold tracking-wide text-slate-500 uppercase">Likenew Smart Laundry</p>
+          <h1 className="text-2xl font-bold mt-1">Pending Requests</h1>
+          <p className="text-sm text-slate-500 italic mt-1">
+            {user?.branch ? `${user.branch} branch` : 'Both branches'} — {pendingDateRangeLabel}
+          </p>
+        </div>
+        <table className="w-full text-sm border-collapse">
+          <thead>
+            <tr className="bg-slate-100 text-left">
+              <th className="p-2.5 border border-slate-200 font-semibold">Order ID</th>
+              {!user?.branch && <th className="p-2.5 border border-slate-200 font-semibold">Branch / Dept</th>}
+              <th className="p-2.5 border border-slate-200 font-semibold">Staff</th>
+              <th className="p-2.5 border border-slate-200 font-semibold">Date</th>
+              <th className="p-2.5 border border-slate-200 font-semibold text-right">Qty</th>
+              <th className="p-2.5 border border-slate-200 font-semibold text-right">Duration (Min)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredRequests.map((req) => (
+              <tr key={req.id}>
+                <td className="p-2.5 border border-slate-200 font-bold">
+                  #{req.orderId}{req.isSplitOrder ? ' (Split)' : ''}
+                </td>
+                {!user?.branch && (
+                  <td className="p-2.5 border border-slate-200">
+                    {req.branch} / {req.department === 'IRONING' ? 'Ironing' : 'Washing'}
+                  </td>
+                )}
+                <td className="p-2.5 border border-slate-200">{req.employee?.name || req.staffName}</td>
+                <td className="p-2.5 border border-slate-200">{req.date}</td>
+                <td className="p-2.5 border border-slate-200 text-right">{req.quantity}</td>
+                <td className="p-2.5 border border-slate-200 text-right">{req.durationMinutes ?? '—'}</td>
+              </tr>
+            ))}
+            {filteredRequests.length === 0 && (
+              <tr>
+                <td colSpan={!user?.branch ? 6 : 5} className="p-4 text-center text-slate-500">No pending requests.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+        <p className="text-sm font-bold">Total Pending: {filteredRequests.length}</p>
+      </div>
 
       {/* EDIT ORDER MODAL */}
       {editingOrderLog && (
