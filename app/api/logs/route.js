@@ -37,6 +37,27 @@ export async function POST(request) {
         return NextResponse.json({ message: 'Your linked employee record was not found' }, { status: 404 });
       }
 
+      // Block the same staff member from submitting the same order twice —
+      // a rejected request is deleted (see DELETE in app/api/logs/[id]/
+      // route.js), so it's no longer in this table and can be resubmitted;
+      // a still-pending or already-approved one blocks a repeat. Scoped to
+      // this employee only, since a split order deliberately reuses the
+      // same orderId for a different staff member's own portion.
+      const existing = await prisma.log.findFirst({
+        where: { employeeId: employee.id, orderId: Number(orderId) },
+      });
+      if (existing) {
+        return NextResponse.json(
+          {
+            message:
+              existing.status === 'PENDING'
+                ? `You already submitted order #${orderId} — it's still awaiting review.`
+                : `You already submitted order #${orderId} — it's already approved.`,
+          },
+          { status: 400 }
+        );
+      }
+
       const newRequest = await prisma.log.create({
         data: {
           orderId: Number(orderId),
