@@ -134,6 +134,15 @@ export default function PendingRequestsPage() {
     );
   }, [requests, pendingSearch]);
 
+  // When "From" is earlier than any pending request actually on file, the
+  // table still (correctly) shows only the dates that exist — this note
+  // says so explicitly instead of silently starting later than picked.
+  const earliestPendingDate = useMemo(() => {
+    if (requests.length === 0) return null;
+    return requests.reduce((min, r) => (r.date < min ? r.date : min), requests[0].date);
+  }, [requests]);
+  const noDataBeforeNote = dateFrom && earliestPendingDate && dateFrom < earliestPendingDate ? earliestPendingDate : null;
+
   const duplicateOrderKeys = useMemo(() => findDuplicateOrderKeys(todaysLogs), [todaysLogs]);
 
   // Other logs already registered today sharing this pending request's
@@ -400,6 +409,12 @@ export default function PendingRequestsPage() {
             </button>
           )}
         </div>
+
+        {noDataBeforeNote && (
+          <p className="text-xs text-slate-500 dark:text-ink-400 italic">
+            No pending requests between {dateFrom} and {noDataBeforeNote} — showing from {noDataBeforeNote}, the earliest one on file.
+          </p>
+        )}
 
         {loading ? (
           <div className="p-10 flex flex-col items-center justify-center gap-3 text-slate-400 dark:text-ink-500"><Loader2 size={28} className="animate-spin text-brand-500 dark:text-brand-400" /><span className="text-sm font-medium">Loading...</span></div>
