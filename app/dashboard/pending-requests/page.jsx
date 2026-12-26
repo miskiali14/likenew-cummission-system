@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search, CheckCircle2, Printer } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search, Printer } from 'lucide-react';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -176,16 +176,15 @@ export default function PendingRequestsPage() {
   }, [todaysLogs]);
 
   // Counts for the selected date range (and search, where applicable) —
-  // Pending from the list above, Approved from Today's Logs below, Split
-  // counted across both since a split order can be either status.
+  // Pending from the list above, Split counted across both Pending and
+  // Today's Logs since a split order can be either status.
   const overviewTotals = useMemo(
     () => ({
       totalPending: filteredRequests.length,
-      totalApproved: filteredTodaysLogs.length,
       totalSplit:
         requests.filter((r) => r.isSplitOrder).length + todaysLogs.filter((l) => l.isSplitOrder).length,
     }),
-    [filteredRequests, filteredTodaysLogs, requests, todaysLogs]
+    [filteredRequests, requests, todaysLogs]
   );
 
   const openApprovePopup = (req) => {
@@ -316,9 +315,9 @@ export default function PendingRequestsPage() {
         </p>
       </div>
 
-      {/* OVERVIEW — Pending from the list below, Approved from Today's Logs,
-          Split across both; follows the same date range/search as each. */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* OVERVIEW — Pending from the list below, Split across both Pending
+          and Today's Logs; follows the same date range/search as each. */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
           <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-amber-600" />
           <div className="p-3 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/40 dark:to-amber-800/40 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-100 dark:border-amber-800">
@@ -327,16 +326,6 @@ export default function PendingRequestsPage() {
           <div>
             <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Pending</p>
             <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{overviewTotals.totalPending}</h3>
-          </div>
-        </div>
-        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
-          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-emerald-600" />
-          <div className="p-3 bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/40 dark:to-emerald-800/40 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-100 dark:border-emerald-800">
-            <CheckCircle2 size={26} />
-          </div>
-          <div>
-            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Approved</p>
-            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{overviewTotals.totalApproved}</h3>
           </div>
         </div>
         <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
