@@ -135,7 +135,6 @@ export default function MyLogsPage() {
   const rangeStatusTotals = useMemo(
     () => ({
       totalPending: rangeRequests.filter((r) => r.status === 'PENDING').length,
-      totalApproved: rangeRequests.filter((r) => r.status === 'APPROVED').length,
       totalSplit: rangeRequests.filter((r) => r.isSplitOrder).length,
     }),
     [rangeRequests]
@@ -293,7 +292,7 @@ export default function MyLogsPage() {
       {/* STATUS OVERVIEW — same breakdown Sales/QC/Admin see on Pending
           Requests, scoped to this staff member's own requests and the
           selected date range below. */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
           <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-amber-600" />
           <div className="p-3 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/40 dark:to-amber-800/40 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-100 dark:border-amber-800">
@@ -302,16 +301,6 @@ export default function MyLogsPage() {
           <div>
             <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Pending</p>
             <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{rangeStatusTotals.totalPending}</h3>
-          </div>
-        </div>
-        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
-          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-emerald-600" />
-          <div className="p-3 bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/40 dark:to-emerald-800/40 text-emerald-600 dark:text-emerald-400 rounded-xl border border-emerald-100 dark:border-emerald-800">
-            <CheckCircle2 size={26} />
-          </div>
-          <div>
-            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Approved</p>
-            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{rangeStatusTotals.totalApproved}</h3>
           </div>
         </div>
         <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
@@ -493,7 +482,6 @@ export default function MyLogsPage() {
               <tr><td className="p-2.5 border border-slate-200">Total Pieces</td><td className="p-2.5 border border-slate-200 text-right">{rangeTotals.totalQuantity}</td></tr>
               <tr><td className="p-2.5 border border-slate-200">Total Commission</td><td className="p-2.5 border border-slate-200 text-right">${rangeTotals.commissionEarned.toFixed(2)}</td></tr>
               <tr><td className="p-2.5 border border-slate-200">Total Pending</td><td className="p-2.5 border border-slate-200 text-right">{rangeStatusTotals.totalPending}</td></tr>
-              <tr><td className="p-2.5 border border-slate-200">Total Approved</td><td className="p-2.5 border border-slate-200 text-right">{rangeStatusTotals.totalApproved}</td></tr>
               <tr><td className="p-2.5 border border-slate-200">Total Split</td><td className="p-2.5 border border-slate-200 text-right">{rangeStatusTotals.totalSplit}</td></tr>
             </tbody>
           </table>
