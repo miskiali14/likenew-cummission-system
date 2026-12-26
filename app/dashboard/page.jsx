@@ -58,15 +58,18 @@ export default function DashboardPage() {
   // day (from === to) or a range (e.g. the 1st through the 20th of a month).
   const [staffReportDateFrom, setStaffReportDateFrom] = useState('');
   const [staffReportDateTo, setStaffReportDateTo] = useState('');
-  // Independent date filter for "All Registered Logs" — defaults to showing
-  // every date; Admin can narrow it down to one specific day.
-  const [allLogsDate, setAllLogsDate] = useState('');
+  // Independent date filter for "All Registered Logs" — defaults to today
+  // (the Log table passed ~35k rows; an unbounded fetch here renders every
+  // row into the DOM and can freeze the tab). The "All Dates" button still
+  // lets Admin opt into that deliberately.
+  const [allLogsDate, setAllLogsDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [allLogsSearch, setAllLogsSearch] = useState('');
   const [todaysLogsSearch, setTodaysLogsSearch] = useState('');
   // Date range filter for the top stat cards + Registration Analytics chart —
-  // defaults to showing every date.
-  const [analyticsDateFrom, setAnalyticsDateFrom] = useState('');
-  const [analyticsDateTo, setAnalyticsDateTo] = useState('');
+  // defaults to today for the same reason as allLogsDate above: unbounded,
+  // /logs/stats re-scans the entire Log table from scratch every load.
+  const [analyticsDateFrom, setAnalyticsDateFrom] = useState(() => new Date().toISOString().split('T')[0]);
+  const [analyticsDateTo, setAnalyticsDateTo] = useState(() => new Date().toISOString().split('T')[0]);
   // Date range filter for the Viewer role — defaults to today, but unlike
   // Sales/QC a Viewer can widen it to see past dates.
   const [viewerDateFrom, setViewerDateFrom] = useState('');
