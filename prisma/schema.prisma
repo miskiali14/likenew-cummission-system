@@ -275,6 +275,12 @@ model Log {
   @@index([orderId, department, branch])
   @@index([employeeId])
   @@index([registrarId])
+  // Covers the status+branch+department+date shape nearly every report/
+  // dashboard query uses (see e.g. app/api/logs/staff-summary|all|stats|
+  // pending|washing|ironing/route.js) — added once the table reached ~35k
+  // rows and the whole app started feeling slow with no index on `status`
+  // at all, the one filter every one of those queries always has.
+  @@index([status, branch, department, date])
 }
 
 // A snapshot of every Log ever deleted — written right before the delete
