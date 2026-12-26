@@ -27,7 +27,7 @@ export async function GET(request) {
       if (dateTo) whereClause.date.lte = dateTo;
     }
 
-    const [washing, ironing, totalOrders, commissionLogs] = await Promise.all([
+    const [washing, ironing, totalOrders, commissionLogs, dailyGroups] = await Promise.all([
       prisma.log.count({ where: { ...whereClause, department: 'WASHING' } }),
       prisma.log.count({ where: { ...whereClause, department: 'IRONING' } }),
       prisma.log.count({ where: whereClause }),
@@ -35,7 +35,18 @@ export async function GET(request) {
         where: whereClause,
         select: { id: true, orderId: true, quantity: true, department: true, branch: true, createdAt: true, isSplitOrder: true, isWashingOrderEntry: true },
       }),
+      // Per-day Washing/Ironing counts for the Registration Analytics line
+      // chart — a cheap grouped aggregate (uses the status/branch/department/
+      // date index), not a row-by-row fetch.
+      prisma.log.groupBy({ by: ['date', 'department'], where: whereClause, _count: { _all: true } }),
     ]);
+
+    const dailyMap = {};
+    for (const g of dailyGroups) {
+      if (!dailyMap[g.date]) dailyMap[g.date] = { date: g.date, washing: 0, ironing: 0 };
+      dailyMap[g.date][g.department === 'IRONING' ? 'ironing' : 'washing'] = g._count._all;
+    }
+    const dailyBreakdown = Object.values(dailyMap).sort((a, b) => a.date.localeCompare(b.date));
 
     // Commission is tiered per-order (flat rate per order, not per piece);
     // rate depends on the order's quantity tier and its department. Duplicate
@@ -47,7 +58,7 @@ export async function GET(request) {
       0
     );
 
-    return NextResponse.json({ washing, ironing, totalOrders, totalCommission });
+    return NextResponse.json({ washing, ironing, totalOrders, totalCommission, dailyBreakdown });
   } catch (error) {
     return NextResponse.json({ message: 'A server error occurred', error: error.message }, { status: 500 });
   }

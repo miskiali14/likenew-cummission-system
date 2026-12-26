@@ -9,9 +9,8 @@ import ThemeToggle from '../../components/ThemeToggle';
 import StaffSummaryReport from '../../components/StaffSummaryReport';
 import DateRangePicker from '../../components/DateRangePicker';
 import {
-  BarChart,
-  Bar,
-  Cell,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -39,7 +38,8 @@ import {
   X,
   Printer,
   Split,
-  Search
+  Search,
+  TrendingUp
 } from 'lucide-react';
 
 const BRANCHES = [
@@ -48,6 +48,27 @@ const BRANCHES = [
   { id: 'KM5', name: 'KM5 Branch' },
 ];
 
+// Short "Dec 20" label for the Registration Analytics chart's X axis,
+// without pulling in a date library just for this.
+const formatChartDate = (dateStr) => {
+  const [, m, d] = dateStr.split('-').map(Number);
+  return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${d}`;
+};
+
+function AnalyticsTooltip({ active, payload, label }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="bg-white dark:bg-ink-800 border border-slate-200 dark:border-ink-600 rounded-xl shadow-lg px-3.5 py-2.5 text-sm">
+      <p className="text-xs font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide mb-1.5">{formatChartDate(label)}</p>
+      {payload.map((entry) => (
+        <p key={entry.dataKey} className="flex items-center gap-2 text-slate-700 dark:text-ink-200 font-medium">
+          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
+          {entry.name}: <span className="font-bold tabular-nums">{entry.value}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
 
 export default function DashboardPage() {
   const [user, setUser] = useState(null);
@@ -77,7 +98,7 @@ export default function DashboardPage() {
   // Lets a Viewer narrow the branch report down to one staff member's
   // complete record, instead of always seeing everyone mixed together.
   const [viewerStaffFilter, setViewerStaffFilter] = useState('');
-  const [stats, setStats] = useState({ washing: 0, ironing: 0, totalOrders: 0, totalCommission: 0 });
+  const [stats, setStats] = useState({ washing: 0, ironing: 0, totalOrders: 0, totalCommission: 0, dailyBreakdown: [] });
   const [logs, setLogs] = useState([]);
   const [staffSummary, setStaffSummary] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -604,11 +625,6 @@ export default function DashboardPage() {
     }
   };
 
-  const chartData = [
-    { name: 'Washing Department', Logs: stats.washing },
-    { name: 'Ironing Department', Logs: stats.ironing },
-  ];
-
   if (authLoading) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-ink-900 flex items-center justify-center">
@@ -737,7 +753,7 @@ export default function DashboardPage() {
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <div>
                   <h2 className="text-lg font-bold text-slate-800 dark:text-white">Registration Analytics</h2>
-                  <p className="text-xs text-slate-500 dark:text-ink-400 mt-0.5">Washing vs. Ironing volume — {selectedBranch}</p>
+                  <p className="text-xs text-slate-500 dark:text-ink-400 mt-0.5">Daily washing vs. ironing volume — {selectedBranch}</p>
                 </div>
                 <DateRangePicker
                   from={analyticsDateFrom}
@@ -745,21 +761,43 @@ export default function DashboardPage() {
                   onChange={(f, t) => { setAnalyticsDateFrom(f); setAnalyticsDateTo(t); }}
                 />
               </div>
-              <div className="w-full h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="Logs" radius={[10, 10, 0, 0]}>
-                      <Cell fill="#2563eb" />
-                      <Cell fill="#d97706" />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              {stats.dailyBreakdown.length === 0 ? (
+                <div className="h-72 flex flex-col items-center justify-center gap-2 text-slate-400 dark:text-ink-500">
+                  <TrendingUp size={28} className="text-slate-300 dark:text-ink-600" />
+                  <span className="text-sm font-medium">No registered logs in this date range yet.</span>
+                </div>
+              ) : (
+                <div className="w-full h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={stats.dailyBreakdown} margin={{ top: 5, right: 12, left: -12, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="washingStroke" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#967ab5" />
+                          <stop offset="100%" stopColor="#6d4698" />
+                        </linearGradient>
+                        <linearGradient id="ironingStroke" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#fbbf24" />
+                          <stop offset="100%" stopColor="#d97706" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} className="stroke-slate-200 dark:stroke-ink-700" />
+                      <XAxis
+                        dataKey="date"
+                        tickFormatter={formatChartDate}
+                        tick={{ fontSize: 12, fill: 'currentColor' }}
+                        className="text-slate-400 dark:text-ink-500"
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: 'currentColor' }} className="text-slate-400 dark:text-ink-500" axisLine={false} tickLine={false} width={32} />
+                      <Tooltip content={<AnalyticsTooltip />} />
+                      <Legend iconType="circle" wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                      <Line type="monotone" dataKey="washing" name="Washing" stroke="url(#washingStroke)" strokeWidth={3} dot={{ r: 3, strokeWidth: 0, fill: '#6d4698' }} activeDot={{ r: 6 }} />
+                      <Line type="monotone" dataKey="ironing" name="Ironing" stroke="url(#ironingStroke)" strokeWidth={3} dot={{ r: 3, strokeWidth: 0, fill: '#d97706' }} activeDot={{ r: 6 }} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </div>
 
             {/* STAFF SUMMARY — LEADERBOARD (all staff, admin-filterable) */}
