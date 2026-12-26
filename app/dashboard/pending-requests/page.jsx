@@ -3,10 +3,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search, Calendar, CheckCircle2, Printer } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search, CheckCircle2, Printer } from 'lucide-react';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
+import DateRangePicker from '@/components/DateRangePicker';
 
 export default function PendingRequestsPage() {
   const router = useRouter();
@@ -352,37 +353,11 @@ export default function PendingRequestsPage() {
 
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
-            <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">From</span>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            <span className="w-3 h-px bg-slate-300 dark:bg-ink-600" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">To</span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            {(dateFrom || dateTo) && (
-              <button
-                onClick={() => { setDateFrom(''); setDateTo(''); }}
-                title="Clear date range — show every pending request"
-                className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
+          <DateRangePicker
+            from={dateFrom}
+            to={dateTo}
+            onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
+          />
           {requests.length > 0 && (
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
               <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
@@ -492,37 +467,12 @@ export default function PendingRequestsPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
-            <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">From</span>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            <span className="w-3 h-px bg-slate-300 dark:bg-ink-600" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">To</span>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            {(dateFrom || dateTo) && (
-              <button
-                onClick={() => { setDateFrom(''); setDateTo(''); }}
-                title="Clear date range — show today"
-                className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
+          <DateRangePicker
+            from={dateFrom}
+            to={dateTo}
+            onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
+            placeholder="Today"
+          />
           {todaysLogs.length > 0 && (
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
               <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />

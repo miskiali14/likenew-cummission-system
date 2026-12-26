@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
 import { Loader2, CheckCircle2, Inbox, UserCheck, Search, X } from 'lucide-react';
+import DateRangePicker from '@/components/DateRangePicker';
 
 export default function ApprovalLogPage() {
   const router = useRouter();
@@ -106,31 +107,13 @@ export default function ApprovalLogPage() {
         {!loading && approvals.length > 0 && (
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">From</label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+              <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Date Range</label>
+              <DateRangePicker
+                from={dateFrom}
+                to={dateTo}
+                onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
               />
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">To</label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-              />
-            </div>
-            {(dateFrom || dateTo) && (
-              <button
-                onClick={() => { setDateFrom(''); setDateTo(''); }}
-                className="px-3 py-2.5 text-xs font-semibold text-slate-500 dark:text-ink-400 hover:text-brand-600 dark:hover:text-brand-400"
-              >
-                Clear dates
-              </button>
-            )}
             <div>
               <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Approver</label>
               <select

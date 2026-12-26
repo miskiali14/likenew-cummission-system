@@ -13,7 +13,8 @@ import {
   ResponsiveContainer,
   Cell,
 } from 'recharts';
-import { Loader2, Inbox, DollarSign, Calendar, Download, TrendingUp, Package, X, User, Printer, Search } from 'lucide-react';
+import { Loader2, Inbox, DollarSign, Download, TrendingUp, Package, X, User, Printer, Search } from 'lucide-react';
+import DateRangePicker from '@/components/DateRangePicker';
 import { calculateOrderCommission } from '@/lib/commission';
 import { findDuplicateOrderKeys, getCommissionCountedIds } from '@/lib/duplicates';
 
@@ -298,37 +299,11 @@ export default function FinancialReportPage() {
           <option value="WASHING">Washing</option>
           <option value="IRONING">Ironing</option>
         </select>
-        <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
-          <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">From</span>
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-            />
-          </div>
-          <span className="w-3 h-px bg-slate-300 dark:bg-ink-600" />
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">To</span>
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-            />
-          </div>
-          {(dateFrom || dateTo) && (
-            <button
-              onClick={() => { setDateFrom(''); setDateTo(''); }}
-              title="Clear date range — show all dates"
-              className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
-            >
-              <X size={15} />
-            </button>
-          )}
-        </div>
+        <DateRangePicker
+          from={dateFrom}
+          to={dateTo}
+          onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
+        />
         {rankedByCommission.length > 0 && (
           <button
             onClick={() =>
@@ -553,37 +528,11 @@ export default function FinancialReportPage() {
             </select>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2">
-            <Calendar size={15} className="text-brand-500 dark:text-brand-400 shrink-0" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">From</span>
-              <input
-                type="date"
-                value={personalDateFrom}
-                onChange={(e) => setPersonalDateFrom(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            <span className="w-3 h-px bg-slate-300 dark:bg-ink-600" />
-            <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-400 dark:text-ink-500 uppercase tracking-wide">To</span>
-              <input
-                type="date"
-                value={personalDateTo}
-                onChange={(e) => setPersonalDateTo(e.target.value)}
-                className="bg-transparent text-sm font-medium text-slate-700 dark:text-ink-200 focus:outline-none"
-              />
-            </div>
-            {(personalDateFrom || personalDateTo) && (
-              <button
-                onClick={() => { setPersonalDateFrom(''); setPersonalDateTo(''); }}
-                title="Clear date range — show all dates"
-                className="text-slate-400 dark:text-ink-500 hover:text-red-500 transition ml-1"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
+          <DateRangePicker
+            from={personalDateFrom}
+            to={personalDateTo}
+            onChange={(f, t) => { setPersonalDateFrom(f); setPersonalDateTo(t); }}
+          />
 
           {personalEmployeeId && personalLogs.length > 0 && (
             <button

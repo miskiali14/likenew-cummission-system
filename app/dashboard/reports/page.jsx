@@ -6,6 +6,7 @@ import API from '@/lib/api';
 import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
 import { Loader2, Printer, FileText, Users } from 'lucide-react';
+import DateRangePicker from '@/components/DateRangePicker';
 
 const SECTION_LABEL = { WASHING: 'Dhaqmo', IRONING: 'Feero' };
 const RATE_LABEL = { WASHING: '$0.07 / $0.10 / $0.15', IRONING: '$0.10 / $0.15 / $0.20' };
@@ -453,21 +454,11 @@ export default function ReportsPage() {
           </select>
         )}
 
-        <div className="flex items-center gap-1.5">
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="border border-slate-200 dark:border-ink-600 bg-slate-50 dark:bg-ink-700 text-sm font-medium text-slate-700 dark:text-ink-200 rounded-xl p-2 focus:outline-none"
-          />
-          <span className="text-slate-400 dark:text-ink-500">–</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="border border-slate-200 dark:border-ink-600 bg-slate-50 dark:bg-ink-700 text-sm font-medium text-slate-700 dark:text-ink-200 rounded-xl p-2 focus:outline-none"
-          />
-        </div>
+        <DateRangePicker
+          from={dateFrom}
+          to={dateTo}
+          onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
+        />
 
         {((reportType === 'weekly' && weekly) || (reportType === 'individual' && individual)) && (
           <button
