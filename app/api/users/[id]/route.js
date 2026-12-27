@@ -8,10 +8,12 @@ import { resolveUserBranch, resolveUserDepartment } from '@/lib/userRoleScoping'
 // directly — never sees or recovers the old one; no self-service "forgot
 // password" flow exists since the app sends no email/SMS), `branch`/
 // `department` (moving someone between branches or switching which
-// department an Approver/Supervisor/Viewer reviews), or — STAFF only —
-// `employeeId` (re-linking their login to a different Employee, which
-// also moves their branch/department to match). Any of these groups can
-// be sent alone or together.
+// department an Approver/Supervisor/Viewer/Staff is scoped to), or —
+// STAFF only — `employeeId` (re-linking their login to a different
+// Employee, which defaults branch/department to match that employee
+// unless branch/department are also sent in the same request, in which
+// case those explicit values win). Any of these groups can be sent alone
+// or together.
 export async function PATCH(request, { params }) {
   const auth = requireAuth(request, ['ADMIN']);
   if (auth.response) return auth.response;
@@ -38,15 +40,11 @@ export async function PATCH(request, { params }) {
       }
 
       if (existingUser.role === 'STAFF') {
-        // STAFF's branch/department always come from its linked Employee
-        // (see app/api/users/route.js POST) — branch/department can't be
-        // set directly, only by re-linking to a different Employee.
-        if (body.branch !== undefined || body.department !== undefined) {
-          return NextResponse.json(
-            { message: "A STAFF account's branch and department come from its linked employee — change the employee instead" },
-            { status: 400 }
-          );
-        }
+        // Re-linking to a different Employee defaults branch/department to
+        // that employee's own — but an explicit branch/department below
+        // (sent in the same request) overrides that default, letting an
+        // Admin set a STAFF account's scope directly without touching the
+        // Employee record at all.
         if (body.employeeId !== undefined) {
           if (!body.employeeId) {
             return NextResponse.json({ message: 'Please select which employee this login belongs to' }, { status: 400 });
@@ -67,6 +65,18 @@ export async function PATCH(request, { params }) {
           data.employeeId = employee.id;
           data.branch = employee.branch;
           data.department = employee.department;
+        }
+        if (body.branch !== undefined) {
+          if (!['HQ', 'KM5'].includes(body.branch)) {
+            return NextResponse.json({ message: 'Please select a valid branch' }, { status: 400 });
+          }
+          data.branch = body.branch;
+        }
+        if (body.department !== undefined) {
+          if (!['WASHING', 'IRONING'].includes(body.department)) {
+            return NextResponse.json({ message: 'Please select a valid department' }, { status: 400 });
+          }
+          data.department = body.department;
         }
       } else {
         // Every other role: employeeId doesn't apply to them at all.

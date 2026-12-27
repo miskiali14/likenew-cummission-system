@@ -132,6 +132,8 @@ export default function UsersPage() {
       const payload = {};
       if (editTarget.role === 'STAFF') {
         payload.employeeId = editEmployeeId;
+        payload.branch = editBranch;
+        payload.department = editDepartment;
       } else {
         if (editTarget.role !== 'SUPERVISOR') payload.branch = editBranch;
         if (editTarget.role === 'VIEWER' || editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR') {
@@ -549,11 +551,11 @@ export default function UsersPage() {
                         </option>
                       ))}
                   </select>
-                  <p className="text-xs text-slate-400 dark:text-ink-500 mt-1">Branch and department move with this employee — not chosen directly.</p>
+                  <p className="text-xs text-slate-400 dark:text-ink-500 mt-1">Changing the employee moves Branch/Department below to match — unless you set them directly too.</p>
                 </div>
               )}
 
-              {editTarget.role !== 'SUPERVISOR' && editTarget.role !== 'STAFF' && (
+              {editTarget.role !== 'SUPERVISOR' && (
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
                   <select
@@ -585,10 +587,14 @@ export default function UsersPage() {
                 </div>
               )}
 
-              {(editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR') && (
+              {(editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR' || editTarget.role === 'STAFF') && (
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">
-                    {editTarget.role === 'SUPERVISOR' ? 'Which department does this supervise?' : "Which department's requests?"}
+                    {editTarget.role === 'SUPERVISOR'
+                      ? 'Which department does this supervise?'
+                      : editTarget.role === 'STAFF'
+                      ? 'Department'
+                      : "Which department's requests?"}
                   </label>
                   <select
                     required
