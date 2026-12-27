@@ -52,7 +52,9 @@ export async function PATCH(request, { params }) {
         );
       }
     } else if (user.role === 'APPROVER') {
-      if (existingLog.branch !== user.branch || existingLog.department !== user.department) {
+      // A null branch means a cross-branch Approver (both KM5 and HQ) —
+      // skip that match, same as the Viewer case above.
+      if ((user.branch && existingLog.branch !== user.branch) || existingLog.department !== user.department) {
         return NextResponse.json(
           { message: 'You do not have permission to modify this log' },
           { status: 403 }
@@ -161,7 +163,9 @@ export async function DELETE(request, { params }) {
     }
 
     if (user.role === 'APPROVER') {
-      if (existingLog.branch !== user.branch || existingLog.department !== user.department) {
+      // A null branch means a cross-branch Approver (both KM5 and HQ) —
+      // skip that match, same as the Viewer case below.
+      if ((user.branch && existingLog.branch !== user.branch) || existingLog.department !== user.department) {
         return NextResponse.json(
           { message: 'You do not have permission to delete this log' },
           { status: 403 }

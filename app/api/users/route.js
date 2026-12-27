@@ -94,7 +94,7 @@ export async function POST(request) {
     // Branch select when "All Branches" is chosen) to mean null —
     // unscoped, works/sees both KM5 and HQ combined. Every other role
     // always needs one real branch.
-    const crossBranchCapableRoles = ['VIEWER', 'SALES', 'QUALITY_CONTROL', 'REPORTS_VIEWER'];
+    const crossBranchCapableRoles = ['VIEWER', 'SALES', 'QUALITY_CONTROL', 'REPORTS_VIEWER', 'APPROVER'];
     const resolvedBranch =
       role === 'ADMIN'
         ? null

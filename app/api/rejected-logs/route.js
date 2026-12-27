@@ -19,7 +19,9 @@ export async function GET(request) {
 
     const whereClause = { status: 'PENDING' };
     if (user.role === 'APPROVER') {
-      whereClause.branch = user.branch;
+      // A null branch means a cross-branch Approver (both KM5 and HQ) — skip
+      // the branch filter, same pattern as every other scoped endpoint.
+      if (user.branch) whereClause.branch = user.branch;
       whereClause.department = user.department;
     }
     if (dateFrom || dateTo) {

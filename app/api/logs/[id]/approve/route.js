@@ -30,7 +30,10 @@ export async function PATCH(request, { params }) {
     }
 
     if (user.role === 'APPROVER') {
-      if (log.branch !== user.branch || log.department !== user.department) {
+      // A null branch means a cross-branch Approver (reviews both KM5 and
+      // HQ for their one department) — skip that match, same pattern as a
+      // cross-branch Viewer/Sales/QC.
+      if ((user.branch && log.branch !== user.branch) || log.department !== user.department) {
         return NextResponse.json({ message: 'You do not have permission to approve this request' }, { status: 403 });
       }
     }
