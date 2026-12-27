@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { resolveUserBranch, resolveUserDepartment } from '@/lib/userRoleScoping';
 
 // Fetch all Users (ADMIN only)
 export async function GET(request) {
@@ -90,24 +91,10 @@ export async function POST(request) {
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // A Viewer/Sales/QC's branch can be explicitly "All" (sent from the
-    // Branch select when "All Branches" is chosen) to mean null —
-    // unscoped, works/sees both KM5 and HQ combined. Every other role
-    // always needs one real branch.
-    const crossBranchCapableRoles = ['VIEWER', 'SALES', 'QUALITY_CONTROL', 'REPORTS_VIEWER', 'APPROVER'];
-    const resolvedBranch =
-      role === 'ADMIN'
-        ? null
-        // A Supervisor always oversees one whole department across both
-        // branches — there's no single-branch Supervisor, so branch is
-        // never chosen for this role, unlike a cross-branch APPROVER.
-        : role === 'SUPERVISOR'
-        ? null
-        : role === 'STAFF'
-        ? staffEmployee.branch
-        : crossBranchCapableRoles.includes(role) && (!branch || branch === 'All')
-        ? null
-        : branch || 'HQ';
+    // STAFF's branch/department always come from its linked Employee —
+    // not chosen directly. Every other role follows the shared rules in
+    // lib/userRoleScoping.js (also used when editing a user later).
+    const resolvedBranch = role === 'STAFF' ? staffEmployee.branch : resolveUserBranch(role, branch);
 
     const newUser = await prisma.user.create({
       data: {
@@ -116,14 +103,7 @@ export async function POST(request) {
         password: hashedPassword,
         role: role || 'SALES',
         branch: resolvedBranch,
-        department:
-          role === 'VIEWER' && department
-            ? department
-            : role === 'STAFF'
-            ? staffEmployee.department
-            : role === 'APPROVER' || role === 'SUPERVISOR'
-            ? department
-            : null,
+        department: role === 'STAFF' ? staffEmployee.department : resolveUserDepartment(role, department),
         canManageLogs: role === 'VIEWER' ? !!canManageLogs : false,
         employeeId: role === 'STAFF' ? employeeId : null,
         createdByName: auth.user.fullName || null,

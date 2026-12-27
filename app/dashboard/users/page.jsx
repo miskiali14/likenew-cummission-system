@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, UserPlus, Trash2, Shield, Building, AlertCircle, CheckCircle2, X, KeyRound, Search } from 'lucide-react';
+import { Loader2, UserPlus, Trash2, Shield, Building, AlertCircle, CheckCircle2, X, KeyRound, Search, Pencil } from 'lucide-react';
 
 // Roles that can be scoped to a single branch OR left unscoped ("All
 // Branches" -> branch = null), working/viewing both KM5 and HQ combined.
@@ -21,6 +21,12 @@ export default function UsersPage() {
   const [passwordTarget, setPasswordTarget] = useState(null);
   const [newPassword, setNewPassword] = useState('');
   const [search, setSearch] = useState('');
+
+  // The user currently open in the Edit Branch/Department modal — null
+  // when closed. Role itself isn't editable here, only branch/department.
+  const [editTarget, setEditTarget] = useState(null);
+  const [editBranch, setEditBranch] = useState('HQ');
+  const [editDepartment, setEditDepartment] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -109,6 +115,29 @@ export default function UsersPage() {
       setNewPassword('');
     } catch (err) {
       showToast('error', err.response?.data?.message || 'Failed to update password');
+    }
+  };
+
+  const openEditModal = (u) => {
+    setEditTarget(u);
+    setEditBranch(u.branch || (CROSS_BRANCH_ROLES.includes(u.role) ? 'All' : 'HQ'));
+    setEditDepartment(u.department || '');
+  };
+
+  const handleEditSave = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {};
+      if (editTarget.role !== 'SUPERVISOR') payload.branch = editBranch;
+      if (editTarget.role === 'VIEWER' || editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR') {
+        payload.department = editDepartment;
+      }
+      await API.patch(`/users/${editTarget.id}`, payload);
+      showToast('success', `${editTarget.fullName} updated successfully`);
+      setEditTarget(null);
+      fetchUsers();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || 'Failed to update user');
     }
   };
 
@@ -242,6 +271,15 @@ export default function UsersPage() {
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1">
+                      {u.role !== 'ADMIN' && u.role !== 'STAFF' && (
+                        <button
+                          onClick={() => openEditModal(u)}
+                          className="text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/30 transition"
+                          title="Edit Branch/Department"
+                        >
+                          <Pencil size={18} />
+                        </button>
+                      )}
                       <button
                         onClick={() => { setPasswordTarget(u); setNewPassword(''); }}
                         className="text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/30 transition"
@@ -469,6 +507,85 @@ export default function UsersPage() {
                   className="px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700"
                 >
                   Update Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal - Edit Branch/Department */}
+      {editTarget && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+          <div className="bg-white dark:bg-ink-800 rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
+            <h2 className="text-xl font-bold text-gray-800 dark:text-white">Edit Branch/Department</h2>
+            <p className="text-sm text-gray-500 dark:text-ink-400">
+              <span className="font-semibold text-gray-700 dark:text-ink-200">{editTarget.fullName}</span> ({editTarget.email}) — {editTarget.role}
+            </p>
+            <form onSubmit={handleEditSave} className="space-y-4">
+              {editTarget.role !== 'SUPERVISOR' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
+                  <select
+                    value={editBranch}
+                    onChange={(e) => setEditBranch(e.target.value)}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="HQ">HQ</option>
+                    <option value="KM5">KM5</option>
+                    {CROSS_BRANCH_ROLES.includes(editTarget.role) && (
+                      <option value="All">All Branches (KM5 + HQ)</option>
+                    )}
+                  </select>
+                </div>
+              )}
+
+              {editTarget.role === 'VIEWER' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Department Access</label>
+                  <select
+                    value={editDepartment}
+                    onChange={(e) => setEditDepartment(e.target.value)}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="">Both (Washing &amp; Ironing)</option>
+                    <option value="WASHING">Washing only</option>
+                    <option value="IRONING">Ironing only</option>
+                  </select>
+                </div>
+              )}
+
+              {(editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR') && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">
+                    {editTarget.role === 'SUPERVISOR' ? 'Which department does this supervise?' : "Which department's requests?"}
+                  </label>
+                  <select
+                    required
+                    value={editDepartment}
+                    onChange={(e) => setEditDepartment(e.target.value)}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="">Select a department...</option>
+                    <option value="WASHING">Washing</option>
+                    <option value="IRONING">Ironing</option>
+                  </select>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  className="px-4 py-2 border border-slate-300 dark:border-ink-600 rounded-lg text-sm font-medium text-gray-600 dark:text-ink-300 hover:bg-gray-50 dark:hover:bg-ink-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700"
+                >
+                  Save
                 </button>
               </div>
             </form>
