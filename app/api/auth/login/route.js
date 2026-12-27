@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { checkLoginLock, recordFailedLogin, clearLoginAttempts } from '@/lib/loginAttempts';
 
 export async function POST(request) {
   const { email, password } = await request.json();
@@ -10,10 +11,19 @@ export async function POST(request) {
     return NextResponse.json({ message: 'Please enter your email and password' }, { status: 400 });
   }
 
+  const lock = checkLoginLock(email);
+  if (lock.locked) {
+    return NextResponse.json(
+      { message: 'Too many failed attempts. Please try again in a few minutes.' },
+      { status: 429 }
+    );
+  }
+
   try {
     const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user) {
+      recordFailedLogin(email);
       return NextResponse.json({ message: 'User does not exist' }, { status: 404 });
     }
 
@@ -23,8 +33,11 @@ export async function POST(request) {
 
     const isMatch = await bcrypt.compare(password, user.password);
     if (!isMatch) {
+      recordFailedLogin(email);
       return NextResponse.json({ message: 'Incorrect password' }, { status: 400 });
     }
+
+    clearLoginAttempts(email);
 
     const token = jwt.sign(
       {
@@ -37,7 +50,7 @@ export async function POST(request) {
         fullName: user.fullName,
         employeeId: user.employeeId,
       },
-      process.env.JWT_SECRET || 'supersecretkey',
+      process.env.JWT_SECRET,
       { expiresIn: '1d' }
     );
 
