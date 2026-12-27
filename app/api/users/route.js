@@ -20,6 +20,7 @@ export async function GET(request) {
         canManageLogs: true,
         employeeId: true,
         employee: { select: { name: true } },
+        createdByName: true,
         createdAt: true,
       },
       orderBy: { createdAt: 'desc' },
@@ -120,6 +121,7 @@ export async function POST(request) {
             : null,
         canManageLogs: role === 'VIEWER' ? !!canManageLogs : false,
         employeeId: role === 'STAFF' ? employeeId : null,
+        createdByName: auth.user.fullName || null,
       },
       select: {
         id: true,
@@ -130,6 +132,7 @@ export async function POST(request) {
         department: true,
         canManageLogs: true,
         employeeId: true,
+        createdByName: true,
       },
     });
 

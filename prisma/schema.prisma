@@ -185,6 +185,10 @@ model User {
   employeeId    String?     @unique
   employee      Employee?   @relation(fields: [employeeId], references: [id])
   status        UserStatus  @default(ACTIVE)
+  // Name of the Admin who created this account, recorded at creation time
+  // (a plain string, not a relation, so it still reads correctly even if
+  // that Admin's own account is later deleted).
+  createdByName String?
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
 }

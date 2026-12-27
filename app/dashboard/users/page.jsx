@@ -190,13 +190,14 @@ export default function UsersPage() {
                 <th className="p-4">Role</th>
                 <th className="p-4">Branch</th>
                 <th className="p-4">Department</th>
+                <th className="p-4">Created By</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 dark:divide-ink-700 text-sm text-gray-700 dark:text-ink-300">
               {filteredUsers.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="p-6 text-center text-gray-400 dark:text-ink-500 text-sm">
+                  <td colSpan={7} className="p-6 text-center text-gray-400 dark:text-ink-500 text-sm">
                     No users match &quot;{search}&quot;.
                   </td>
                 </tr>
@@ -233,6 +234,9 @@ export default function UsersPage() {
                     {u.role === 'STAFF' && u.employee?.name && (
                       <span className="block text-[11px] text-slate-400 dark:text-ink-500 mt-0.5">Linked to: {u.employee.name}</span>
                     )}
+                  </td>
+                  <td className="p-4 text-gray-500 dark:text-ink-400">
+                    {u.createdByName || <span className="text-slate-300 dark:text-ink-600">Unknown</span>}
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1">
