@@ -279,13 +279,18 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
           )}
 
           {/* ================= APPROVER (bespoke: review STAFF requests only) ================= */}
-          {userRole === 'APPROVER' && (
+          {(userRole === 'APPROVER' || userRole === 'SUPERVISOR') && (
             <>
               <div className="text-xs font-semibold text-slate-500 uppercase px-3 py-1 flex items-center gap-1.5">
                 <Hourglass size={14} /> Approvals
               </div>
               <NavLink href="/dashboard/pending-requests" icon={Hourglass} label="Pending Requests" isActive={isActive('/dashboard/pending-requests')} />
               <NavLink href="/dashboard/rejected-requests" icon={XCircle} label="Rejected Requests" isActive={isActive('/dashboard/rejected-requests')} />
+              {/* SUPERVISOR only — oversight of every branch-level Approver
+                  in their department; a plain APPROVER doesn't get this. */}
+              {userRole === 'SUPERVISOR' && (
+                <NavLink href="/dashboard/approval-log" icon={UserCheck} label="Approval Log" isActive={isActive('/dashboard/approval-log')} />
+              )}
             </>
           )}
 

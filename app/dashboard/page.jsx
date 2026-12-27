@@ -186,7 +186,7 @@ export default function DashboardPage() {
         // Approver's entire job is reviewing STAFF requests for their own
         // branch/department — a dedicated page, separate from the shared
         // Sales/QC login that used to do this.
-        if (parsedUser.role === 'APPROVER') {
+        if (parsedUser.role === 'APPROVER' || parsedUser.role === 'SUPERVISOR') {
           router.push('/dashboard/pending-requests');
           return;
         }

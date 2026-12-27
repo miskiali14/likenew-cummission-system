@@ -38,6 +38,13 @@ enum Role {
   // Requests, plus read-only visibility into their own department's
   // today-only logs and Staff Summary Report. No manual log entry.
   APPROVER
+  // Oversees one whole department (branch is always null — both HQ and
+  // KM5 combined) above the branch-level APPROVERs: same Pending
+  // Requests/approve-reject/Staff Summary Report access as an APPROVER,
+  // plus read-only access to the Approval Log (who approved what, per
+  // Approver) scoped to their own department. Never manages Approver
+  // logins directly — that stays ADMIN-only in Users Management.
+  SUPERVISOR
 }
 
 enum Department {

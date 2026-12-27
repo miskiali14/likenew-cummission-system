@@ -30,7 +30,7 @@ export default function ApprovalLogPage() {
     }
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
-      if (parsedUser.role !== 'ADMIN' && parsedUser.role !== 'REPORTS_VIEWER') {
+      if (parsedUser.role !== 'ADMIN' && parsedUser.role !== 'REPORTS_VIEWER' && parsedUser.role !== 'SUPERVISOR') {
         router.push('/dashboard');
         return;
       }

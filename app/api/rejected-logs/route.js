@@ -8,7 +8,7 @@ import { requireAuth } from '@/lib/auth';
 // already-approved order never has. Admin sees every branch/department;
 // an Approver only their own, matching their Pending Requests scope.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'APPROVER']);
+  const auth = requireAuth(request, ['ADMIN', 'APPROVER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
   const { user } = auth;
 
@@ -18,9 +18,10 @@ export async function GET(request) {
     const dateTo = searchParams.get('dateTo') || '';
 
     const whereClause = { status: 'PENDING' };
-    if (user.role === 'APPROVER') {
-      // A null branch means a cross-branch Approver (both KM5 and HQ) — skip
-      // the branch filter, same pattern as every other scoped endpoint.
+    if (user.role === 'APPROVER' || user.role === 'SUPERVISOR') {
+      // A null branch means a cross-branch Approver or a Supervisor (both
+      // KM5 and HQ) — skip the branch filter, same pattern as every other
+      // scoped endpoint.
       if (user.branch) whereClause.branch = user.branch;
       whereClause.department = user.department;
     }

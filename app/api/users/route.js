@@ -58,9 +58,9 @@ export async function POST(request) {
       );
     }
 
-    if (role === 'APPROVER' && !['WASHING', 'IRONING'].includes(department)) {
+    if ((role === 'APPROVER' || role === 'SUPERVISOR') && !['WASHING', 'IRONING'].includes(department)) {
       return NextResponse.json(
-        { message: "Please select which department's requests this Approver reviews" },
+        { message: "Please select which department's requests this account reviews" },
         { status: 400 }
       );
     }
@@ -98,6 +98,11 @@ export async function POST(request) {
     const resolvedBranch =
       role === 'ADMIN'
         ? null
+        // A Supervisor always oversees one whole department across both
+        // branches — there's no single-branch Supervisor, so branch is
+        // never chosen for this role, unlike a cross-branch APPROVER.
+        : role === 'SUPERVISOR'
+        ? null
         : role === 'STAFF'
         ? staffEmployee.branch
         : crossBranchCapableRoles.includes(role) && (!branch || branch === 'All')
@@ -116,7 +121,7 @@ export async function POST(request) {
             ? department
             : role === 'STAFF'
             ? staffEmployee.department
-            : role === 'APPROVER'
+            : role === 'APPROVER' || role === 'SUPERVISOR'
             ? department
             : null,
         canManageLogs: role === 'VIEWER' ? !!canManageLogs : false,

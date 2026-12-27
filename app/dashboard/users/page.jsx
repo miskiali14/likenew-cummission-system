@@ -7,7 +7,9 @@ import { Loader2, UserPlus, Trash2, Shield, Building, AlertCircle, CheckCircle2,
 
 // Roles that can be scoped to a single branch OR left unscoped ("All
 // Branches" -> branch = null), working/viewing both KM5 and HQ combined.
-const CROSS_BRANCH_ROLES = ['VIEWER', 'SALES', 'QUALITY_CONTROL', 'REPORTS_VIEWER', 'APPROVER'];
+// SUPERVISOR is always unscoped (no branch picker at all — see the Branch
+// select below) but still belongs here so its "All Branches" label renders.
+const CROSS_BRANCH_ROLES = ['VIEWER', 'SALES', 'QUALITY_CONTROL', 'REPORTS_VIEWER', 'APPROVER', 'SUPERVISOR'];
 
 export default function UsersPage() {
   const router = useRouter();
@@ -223,7 +225,7 @@ export default function UsersPage() {
                   <td className="p-4 text-gray-500 dark:text-ink-400">
                     {u.role === 'VIEWER'
                       ? (u.department || 'Both')
-                      : u.role === 'STAFF' || u.role === 'APPROVER'
+                      : u.role === 'STAFF' || u.role === 'APPROVER' || u.role === 'SUPERVISOR'
                       ? (u.department === 'IRONING' ? 'Ironing' : 'Washing')
                       : '—'}
                     {u.role === 'VIEWER' && u.canManageLogs && (
@@ -320,11 +322,12 @@ export default function UsersPage() {
                     <option value="REPORTS_VIEWER">REPORTS VIEWER (Financial + Print Reports)</option>
                     <option value="STAFF">STAFF (submits own logs for approval)</option>
                     <option value="APPROVER">APPROVER (reviews staff requests)</option>
+                    <option value="SUPERVISOR">SUPERVISOR (oversees Approvers, both branches)</option>
                     <option value="VIEWER">VIEWER (read-only)</option>
                   </select>
                 </div>
 
-                {formData.role !== 'ADMIN' && formData.role !== 'STAFF' && (
+                {formData.role !== 'ADMIN' && formData.role !== 'STAFF' && formData.role !== 'SUPERVISOR' && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
                     <select
@@ -379,9 +382,11 @@ export default function UsersPage() {
                 </div>
               )}
 
-              {formData.role === 'APPROVER' && (
+              {(formData.role === 'APPROVER' || formData.role === 'SUPERVISOR') && (
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Which department&apos;s requests?</label>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">
+                    {formData.role === 'SUPERVISOR' ? 'Which department does this supervise?' : "Which department's requests?"}
+                  </label>
                   <select
                     required
                     value={formData.department}

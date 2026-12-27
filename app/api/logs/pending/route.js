@@ -8,7 +8,7 @@ import { resolveBranch } from '@/lib/branch';
 // this), or Admin/Reports Viewer (sees everything, filterable; Reports
 // Viewer is read-only here — see app/dashboard/pending-requests/page.jsx).
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'APPROVER', 'REPORTS_VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'APPROVER', 'SUPERVISOR', 'REPORTS_VIEWER']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -20,7 +20,7 @@ export async function GET(request) {
 
     const whereClause = { status: 'PENDING' };
     if (branch) whereClause.branch = branch;
-    if (user.role === 'APPROVER') {
+    if (user.role === 'APPROVER' || user.role === 'SUPERVISOR') {
       whereClause.department = user.department;
     }
     // Unfiltered by default — a request stays PENDING (and backlogged here)

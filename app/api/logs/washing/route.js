@@ -9,7 +9,7 @@ import { todayStr } from '@/lib/date';
 // today when none is given; Admin sees full history here too (they also
 // have "All Registered Logs" for that).
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'VIEWER', 'APPROVER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'VIEWER', 'APPROVER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
 
   try {
@@ -19,7 +19,7 @@ export async function GET(request) {
         { status: 403 }
       );
     }
-    if (auth.user.role === 'APPROVER' && auth.user.department !== 'WASHING') {
+    if ((auth.user.role === 'APPROVER' || auth.user.role === 'SUPERVISOR') && auth.user.department !== 'WASHING') {
       return NextResponse.json(
         { message: 'You do not have permission to view this department' },
         { status: 403 }

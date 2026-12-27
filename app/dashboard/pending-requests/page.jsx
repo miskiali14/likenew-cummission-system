@@ -55,7 +55,7 @@ export default function PendingRequestsPage() {
     }
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
-      if (parsedUser.role !== 'APPROVER' && parsedUser.role !== 'ADMIN' && parsedUser.role !== 'REPORTS_VIEWER') {
+      if (parsedUser.role !== 'APPROVER' && parsedUser.role !== 'SUPERVISOR' && parsedUser.role !== 'ADMIN' && parsedUser.role !== 'REPORTS_VIEWER') {
         router.push('/dashboard');
         return;
       }

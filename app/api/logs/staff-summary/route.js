@@ -12,18 +12,18 @@ import { getCommissionCountedIds } from '@/lib/duplicates';
 // given; Admin and Reports Viewer can also pick a date/range but default to
 // full history when none is given.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'REPORTS_VIEWER', 'APPROVER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'REPORTS_VIEWER', 'APPROVER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
   const user = auth.user;
-  const defaultsToToday = user.role === 'SALES' || user.role === 'QUALITY_CONTROL' || user.role === 'VIEWER' || user.role === 'APPROVER';
+  const defaultsToToday = user.role === 'SALES' || user.role === 'QUALITY_CONTROL' || user.role === 'VIEWER' || user.role === 'APPROVER' || user.role === 'SUPERVISOR';
 
   try {
     const { searchParams } = new URL(request.url);
     const branch = resolveBranch(user, searchParams);
-    // A department-scoped Viewer/Approver is forced to their assigned
-    // department, regardless of what the client requests.
+    // A department-scoped Viewer/Approver/Supervisor is forced to their
+    // assigned department, regardless of what the client requests.
     const department =
-      (user.role === 'VIEWER' || user.role === 'APPROVER') && user.department
+      (user.role === 'VIEWER' || user.role === 'APPROVER' || user.role === 'SUPERVISOR') && user.department
         ? user.department
         : searchParams.get('department');
     const date = searchParams.get('date');

@@ -28,7 +28,7 @@ export default function RejectedRequestsPage() {
     }
     if (storedUser) {
       const parsedUser = JSON.parse(storedUser);
-      if (parsedUser.role !== 'ADMIN' && parsedUser.role !== 'APPROVER') {
+      if (parsedUser.role !== 'ADMIN' && parsedUser.role !== 'APPROVER' && parsedUser.role !== 'SUPERVISOR') {
         router.push('/dashboard');
         return;
       }

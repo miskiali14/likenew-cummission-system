@@ -18,8 +18,9 @@ import { requireAuth } from '@/lib/auth';
 // filtering by `date` in the query (uncapped) is what actually makes any
 // chosen date reliable regardless of how many approvals exist overall.
 export async function GET(request) {
-  const auth = requireAuth(request, ['ADMIN', 'REPORTS_VIEWER']);
+  const auth = requireAuth(request, ['ADMIN', 'REPORTS_VIEWER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
+  const { user } = auth;
 
   try {
     const { searchParams } = new URL(request.url);
@@ -31,6 +32,10 @@ export async function GET(request) {
       registrarId: null,
       isWashingOrderEntry: false,
     };
+    // A Supervisor oversees exactly one department (both branches) — forced
+    // regardless of anything the client sends, same pattern as every other
+    // department-scoped endpoint.
+    if (user.role === 'SUPERVISOR') where.department = user.department;
     if (dateFrom || dateTo) {
       where.date = {};
       if (dateFrom) where.date.gte = dateFrom;

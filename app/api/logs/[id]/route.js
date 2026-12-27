@@ -11,7 +11,7 @@ import { isToday } from '@/lib/date';
 // quantity, shift, employeeId, durationMinutes may be included; only the
 // fields present in the body are changed.
 export async function PATCH(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'APPROVER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'APPROVER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -51,9 +51,9 @@ export async function PATCH(request, { params }) {
           { status: 403 }
         );
       }
-    } else if (user.role === 'APPROVER') {
-      // A null branch means a cross-branch Approver (both KM5 and HQ) —
-      // skip that match, same as the Viewer case above.
+    } else if (user.role === 'APPROVER' || user.role === 'SUPERVISOR') {
+      // A null branch means a cross-branch Approver or a Supervisor (both
+      // KM5 and HQ) — skip that match, same as the Viewer case above.
       if ((user.branch && existingLog.branch !== user.branch) || existingLog.department !== user.department) {
         return NextResponse.json(
           { message: 'You do not have permission to modify this log' },
@@ -119,7 +119,7 @@ export async function PATCH(request, { params }) {
 // deletes a PENDING request in their own branch/department — this is how
 // rejecting a STAFF request works.
 export async function DELETE(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'APPROVER']);
+  const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'APPROVER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -147,24 +147,25 @@ export async function DELETE(request, { params }) {
 
     // Only APPROVER/Admin can reject (delete) a pending request — Sales/QC/
     // Viewer's delete button is for their own already-approved mistakes.
-    if (existingLog.status === 'PENDING' && user.role !== 'ADMIN' && user.role !== 'APPROVER') {
+    if (existingLog.status === 'PENDING' && user.role !== 'ADMIN' && user.role !== 'APPROVER' && user.role !== 'SUPERVISOR') {
       return NextResponse.json(
         { message: 'Only an Approver can reject a pending request' },
         { status: 403 }
       );
     }
-    // An Approver's only removal action is rejecting a pending request —
-    // deleting an already-approved order is an Admin-only correction now.
-    if (existingLog.status !== 'PENDING' && user.role === 'APPROVER') {
+    // An Approver's/Supervisor's only removal action is rejecting a pending
+    // request — deleting an already-approved order is an Admin-only
+    // correction now.
+    if (existingLog.status !== 'PENDING' && (user.role === 'APPROVER' || user.role === 'SUPERVISOR')) {
       return NextResponse.json(
         { message: 'An Approver can only reject pending requests, not delete an already-approved order' },
         { status: 403 }
       );
     }
 
-    if (user.role === 'APPROVER') {
-      // A null branch means a cross-branch Approver (both KM5 and HQ) —
-      // skip that match, same as the Viewer case below.
+    if (user.role === 'APPROVER' || user.role === 'SUPERVISOR') {
+      // A null branch means a cross-branch Approver or a Supervisor (both
+      // KM5 and HQ) — skip that match, same as the Viewer case below.
       if ((user.branch && existingLog.branch !== user.branch) || existingLog.department !== user.department) {
         return NextResponse.json(
           { message: 'You do not have permission to delete this log' },

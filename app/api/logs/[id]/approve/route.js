@@ -8,7 +8,7 @@ import { requireAuth } from '@/lib/auth';
 // a Duration themselves (see app/api/logs/route.js) — the Approver sets it
 // here, required, so it's always filled in before a request can count.
 export async function PATCH(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'APPROVER']);
+  const auth = requireAuth(request, ['ADMIN', 'APPROVER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -29,10 +29,10 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ message: 'This request has already been reviewed' }, { status: 400 });
     }
 
-    if (user.role === 'APPROVER') {
-      // A null branch means a cross-branch Approver (reviews both KM5 and
-      // HQ for their one department) — skip that match, same pattern as a
-      // cross-branch Viewer/Sales/QC.
+    if (user.role === 'APPROVER' || user.role === 'SUPERVISOR') {
+      // A null branch means a cross-branch Approver or a Supervisor
+      // (reviews both KM5 and HQ for their one department) — skip that
+      // match, same pattern as a cross-branch Viewer/Sales/QC.
       if ((user.branch && log.branch !== user.branch) || log.department !== user.department) {
         return NextResponse.json({ message: 'You do not have permission to approve this request' }, { status: 403 });
       }
