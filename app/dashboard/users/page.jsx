@@ -27,6 +27,7 @@ export default function UsersPage() {
   const [editTarget, setEditTarget] = useState(null);
   const [editBranch, setEditBranch] = useState('HQ');
   const [editDepartment, setEditDepartment] = useState('');
+  const [editEmployeeId, setEditEmployeeId] = useState('');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -122,15 +123,20 @@ export default function UsersPage() {
     setEditTarget(u);
     setEditBranch(u.branch || (CROSS_BRANCH_ROLES.includes(u.role) ? 'All' : 'HQ'));
     setEditDepartment(u.department || '');
+    setEditEmployeeId(u.employeeId || '');
   };
 
   const handleEditSave = async (e) => {
     e.preventDefault();
     try {
       const payload = {};
-      if (editTarget.role !== 'SUPERVISOR') payload.branch = editBranch;
-      if (editTarget.role === 'VIEWER' || editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR') {
-        payload.department = editDepartment;
+      if (editTarget.role === 'STAFF') {
+        payload.employeeId = editEmployeeId;
+      } else {
+        if (editTarget.role !== 'SUPERVISOR') payload.branch = editBranch;
+        if (editTarget.role === 'VIEWER' || editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR') {
+          payload.department = editDepartment;
+        }
       }
       await API.patch(`/users/${editTarget.id}`, payload);
       showToast('success', `${editTarget.fullName} updated successfully`);
@@ -271,11 +277,11 @@ export default function UsersPage() {
                   </td>
                   <td className="p-4 text-right">
                     <div className="flex items-center justify-end gap-1">
-                      {u.role !== 'ADMIN' && u.role !== 'STAFF' && (
+                      {u.role !== 'ADMIN' && (
                         <button
                           onClick={() => openEditModal(u)}
                           className="text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 p-1.5 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/30 transition"
-                          title="Edit Branch/Department"
+                          title={u.role === 'STAFF' ? 'Change Linked Employee' : 'Edit Branch/Department'}
                         >
                           <Pencil size={18} />
                         </button>
@@ -514,16 +520,40 @@ export default function UsersPage() {
         </div>
       )}
 
-      {/* Modal - Edit Branch/Department */}
+      {/* Modal - Edit Branch/Department (or, for STAFF, the linked Employee) */}
       {editTarget && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-40">
           <div className="bg-white dark:bg-ink-800 rounded-xl shadow-xl w-full max-w-md p-6 space-y-4">
-            <h2 className="text-xl font-bold text-gray-800 dark:text-white">Edit Branch/Department</h2>
+            <h2 className="text-xl font-bold text-gray-800 dark:text-white">
+              {editTarget.role === 'STAFF' ? 'Change Linked Employee' : 'Edit Branch/Department'}
+            </h2>
             <p className="text-sm text-gray-500 dark:text-ink-400">
               <span className="font-semibold text-gray-700 dark:text-ink-200">{editTarget.fullName}</span> ({editTarget.email}) — {editTarget.role}
             </p>
             <form onSubmit={handleEditSave} className="space-y-4">
-              {editTarget.role !== 'SUPERVISOR' && (
+              {editTarget.role === 'STAFF' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Which employee is this?</label>
+                  <select
+                    required
+                    value={editEmployeeId}
+                    onChange={(e) => setEditEmployeeId(e.target.value)}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="">Select an employee...</option>
+                    {employees
+                      .filter((emp) => emp.id === editTarget.employeeId || !users.some((u) => u.role === 'STAFF' && u.employeeId === emp.id))
+                      .map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          {emp.name} — {emp.branch} · {emp.department === 'IRONING' ? 'Ironing' : 'Washing'}
+                        </option>
+                      ))}
+                  </select>
+                  <p className="text-xs text-slate-400 dark:text-ink-500 mt-1">Branch and department move with this employee — not chosen directly.</p>
+                </div>
+              )}
+
+              {editTarget.role !== 'SUPERVISOR' && editTarget.role !== 'STAFF' && (
                 <div>
                   <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
                   <select

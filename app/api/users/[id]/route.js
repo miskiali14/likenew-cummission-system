@@ -6,10 +6,12 @@ import { resolveUserBranch, resolveUserDepartment } from '@/lib/userRoleScoping'
 
 // Update a user — ADMIN only. Body may include `password` (sets a new one
 // directly — never sees or recovers the old one; no self-service "forgot
-// password" flow exists since the app sends no email/SMS) and/or
-// `branch`/`department` (moving someone between branches or switching
-// which department an Approver/Supervisor/Viewer reviews). Either group
-// can be sent alone or together.
+// password" flow exists since the app sends no email/SMS), `branch`/
+// `department` (moving someone between branches or switching which
+// department an Approver/Supervisor/Viewer reviews), or — STAFF only —
+// `employeeId` (re-linking their login to a different Employee, which
+// also moves their branch/department to match). Any of these groups can
+// be sent alone or together.
 export async function PATCH(request, { params }) {
   const auth = requireAuth(request, ['ADMIN']);
   if (auth.response) return auth.response;
@@ -29,31 +31,61 @@ export async function PATCH(request, { params }) {
       data.password = await bcrypt.hash(body.password, 10);
     }
 
-    if (body.branch !== undefined || body.department !== undefined) {
+    if (body.branch !== undefined || body.department !== undefined || body.employeeId !== undefined) {
       const existingUser = await prisma.user.findUnique({ where: { id } });
       if (!existingUser) {
         return NextResponse.json({ message: 'User not found' }, { status: 404 });
       }
-      // STAFF's branch/department always come from its linked Employee
-      // (see app/api/users/route.js POST) — never editable here directly.
+
       if (existingUser.role === 'STAFF') {
-        return NextResponse.json(
-          { message: "A STAFF account's branch and department come from its linked employee, not editable here" },
-          { status: 400 }
-        );
+        // STAFF's branch/department always come from its linked Employee
+        // (see app/api/users/route.js POST) — branch/department can't be
+        // set directly, only by re-linking to a different Employee.
+        if (body.branch !== undefined || body.department !== undefined) {
+          return NextResponse.json(
+            { message: "A STAFF account's branch and department come from its linked employee — change the employee instead" },
+            { status: 400 }
+          );
+        }
+        if (body.employeeId !== undefined) {
+          if (!body.employeeId) {
+            return NextResponse.json({ message: 'Please select which employee this login belongs to' }, { status: 400 });
+          }
+          const employee = await prisma.employee.findUnique({ where: { id: body.employeeId } });
+          if (!employee) {
+            return NextResponse.json({ message: 'Employee not found' }, { status: 404 });
+          }
+          if (body.employeeId !== existingUser.employeeId) {
+            const alreadyLinked = await prisma.user.findUnique({ where: { employeeId: body.employeeId } });
+            if (alreadyLinked) {
+              return NextResponse.json(
+                { message: 'This employee already has a STAFF login' },
+                { status: 400 }
+              );
+            }
+          }
+          data.employeeId = employee.id;
+          data.branch = employee.branch;
+          data.department = employee.department;
+        }
+      } else {
+        // Every other role: employeeId doesn't apply to them at all.
+        if (body.employeeId !== undefined) {
+          return NextResponse.json({ message: 'Only a STAFF account is linked to an employee' }, { status: 400 });
+        }
+        if (
+          (existingUser.role === 'APPROVER' || existingUser.role === 'SUPERVISOR') &&
+          body.department !== undefined &&
+          !['WASHING', 'IRONING'].includes(body.department)
+        ) {
+          return NextResponse.json(
+            { message: "Please select which department's requests this account reviews" },
+            { status: 400 }
+          );
+        }
+        if (body.branch !== undefined) data.branch = resolveUserBranch(existingUser.role, body.branch);
+        if (body.department !== undefined) data.department = resolveUserDepartment(existingUser.role, body.department);
       }
-      if (
-        (existingUser.role === 'APPROVER' || existingUser.role === 'SUPERVISOR') &&
-        body.department !== undefined &&
-        !['WASHING', 'IRONING'].includes(body.department)
-      ) {
-        return NextResponse.json(
-          { message: "Please select which department's requests this account reviews" },
-          { status: 400 }
-        );
-      }
-      if (body.branch !== undefined) data.branch = resolveUserBranch(existingUser.role, body.branch);
-      if (body.department !== undefined) data.department = resolveUserDepartment(existingUser.role, body.department);
     }
 
     if (Object.keys(data).length === 0) {
