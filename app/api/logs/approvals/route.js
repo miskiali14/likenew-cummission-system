@@ -32,10 +32,14 @@ export async function GET(request) {
       registrarId: null,
       isWashingOrderEntry: false,
     };
-    // A Supervisor oversees exactly one department (both branches) — forced
+    // A Supervisor oversees exactly one department, either both branches
+    // (branch = null) or just the one they were scoped to — forced
     // regardless of anything the client sends, same pattern as every other
     // department-scoped endpoint.
-    if (user.role === 'SUPERVISOR') where.department = user.department;
+    if (user.role === 'SUPERVISOR') {
+      where.department = user.department;
+      if (user.branch) where.branch = user.branch;
+    }
     if (dateFrom || dateTo) {
       where.date = {};
       if (dateFrom) where.date.gte = dateFrom;
