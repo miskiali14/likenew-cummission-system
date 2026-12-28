@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAuth } from '@/lib/auth';
+import { resolveBranch } from '@/lib/branch';
 
 // Read-only audit trail of every STAFF request ever approved — who approved
 // it (assignedBy) and when (approvedAt). A STAFF-approved log is the only
@@ -32,14 +33,13 @@ export async function GET(request) {
       registrarId: null,
       isWashingOrderEntry: false,
     };
-    // A Supervisor oversees exactly one department, either both branches
-    // (branch = null) or just the one they were scoped to — forced
-    // regardless of anything the client sends, same pattern as every other
-    // department-scoped endpoint.
-    if (user.role === 'SUPERVISOR') {
-      where.department = user.department;
-      if (user.branch) where.branch = user.branch;
-    }
+    // A Supervisor oversees exactly one department, forced regardless of
+    // anything the client sends. Branch is either locked to the one they
+    // were scoped to, or — if they're unscoped (both branches) — filterable
+    // on demand via resolveBranch, same as Admin/Reports Viewer below.
+    if (user.role === 'SUPERVISOR') where.department = user.department;
+    const branch = resolveBranch(user, searchParams);
+    if (branch) where.branch = branch;
     if (dateFrom || dateTo) {
       where.date = {};
       if (dateFrom) where.date.gte = dateFrom;

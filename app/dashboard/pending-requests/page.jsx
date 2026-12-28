@@ -24,6 +24,10 @@ export default function PendingRequestsPage() {
   // other dates.
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  // 'All' (the default) shows both branches combined — only offered to a
+  // user who actually covers both (Admin, Reports Viewer, or a Supervisor
+  // scoped to no single branch); see the Branch select below.
+  const [branch, setBranch] = useState('All');
 
   // The request currently open in the Approve popup — null when closed.
   const [approvingRequest, setApprovingRequest] = useState(null);
@@ -67,14 +71,15 @@ export default function PendingRequestsPage() {
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await API.get(`/logs/pending?dateFrom=${dateFrom || ''}&dateTo=${dateTo || ''}`);
+      const branchParam = !user?.branch && branch !== 'All' ? `&branch=${branch}` : '';
+      const res = await API.get(`/logs/pending?dateFrom=${dateFrom || ''}&dateTo=${dateTo || ''}${branchParam}`);
       setRequests(res.data || []);
     } catch (err) {
       console.error('Failed to load pending requests:', err);
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, dateTo]);
+  }, [dateFrom, dateTo, branch, user]);
 
   useEffect(() => {
     if (user) fetchRequests();
@@ -342,11 +347,24 @@ export default function PendingRequestsPage() {
 
       <div className="bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 rounded-2xl p-6 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <DateRangePicker
-            from={dateFrom}
-            to={dateTo}
-            onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <DateRangePicker
+              from={dateFrom}
+              to={dateTo}
+              onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
+            />
+            {!user?.branch && (
+              <select
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+              >
+                <option value="All">KM5 &amp; HQ</option>
+                <option value="HQ">HQ only</option>
+                <option value="KM5">KM5 only</option>
+              </select>
+            )}
+          </div>
           {requests.length > 0 && (
             <div className="flex items-center gap-2 bg-slate-50 dark:bg-ink-700 border border-slate-200 dark:border-ink-600 rounded-xl px-3.5 py-2 min-w-[200px]">
               <Search size={15} className="text-slate-400 dark:text-ink-500 shrink-0" />
@@ -606,7 +624,7 @@ export default function PendingRequestsPage() {
           <p className="text-xs font-bold tracking-wide text-slate-500 uppercase">Likenew Smart Laundry</p>
           <h1 className="text-2xl font-bold mt-1">Pending Requests</h1>
           <p className="text-sm text-slate-500 italic mt-1">
-            {user?.branch ? `${user.branch} branch` : 'Both branches'} — {pendingDateRangeLabel}
+            {user?.branch ? `${user.branch} branch` : branch !== 'All' ? `${branch} branch` : 'Both branches'} — {pendingDateRangeLabel}
           </p>
         </div>
         <table className="w-full text-sm border-collapse">

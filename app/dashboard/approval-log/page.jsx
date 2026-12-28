@@ -8,6 +8,7 @@ import DateRangePicker from '@/components/DateRangePicker';
 
 export default function ApprovalLogPage() {
   const router = useRouter();
+  const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [approvals, setApprovals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -20,6 +21,10 @@ export default function ApprovalLogPage() {
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
+  // 'All' (the default) shows both branches combined — only offered to a
+  // user who actually covers both (Admin, Reports Viewer, or a Supervisor
+  // scoped to no single branch); see the Branch select below.
+  const [branch, setBranch] = useState('All');
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -34,16 +39,18 @@ export default function ApprovalLogPage() {
         router.push('/dashboard');
         return;
       }
+      setUser(parsedUser);
     }
     setAuthLoading(false);
   }, [router]);
 
-  const fetchApprovals = useCallback(async (from, to) => {
+  const fetchApprovals = useCallback(async (from, to, branchFilter) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (from) params.set('dateFrom', from);
       if (to) params.set('dateTo', to);
+      if (branchFilter && branchFilter !== 'All') params.set('branch', branchFilter);
       const qs = params.toString();
       const res = await API.get(`/logs/approvals${qs ? `?${qs}` : ''}`);
       setApprovals(res.data || []);
@@ -55,8 +62,8 @@ export default function ApprovalLogPage() {
   }, []);
 
   useEffect(() => {
-    if (!authLoading) fetchApprovals(dateFrom, dateTo);
-  }, [authLoading, dateFrom, dateTo, fetchApprovals]);
+    if (!authLoading) fetchApprovals(dateFrom, dateTo, branch);
+  }, [authLoading, dateFrom, dateTo, branch, fetchApprovals]);
 
   // Per-approver counts — assignedBy holds the approver's own name, set at
   // the moment they approved the request (see app/api/logs/[id]/approve).
@@ -104,6 +111,20 @@ export default function ApprovalLogPage() {
             Every staff request ever approved — who approved it, and when.
           </p>
         </div>
+        {!user?.branch && (
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
+            <select
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+              className="border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+            >
+              <option value="All">KM5 &amp; HQ</option>
+              <option value="HQ">HQ only</option>
+              <option value="KM5">KM5 only</option>
+            </select>
+          </div>
+        )}
         {!loading && approvals.length > 0 && (
           <div className="flex flex-wrap items-end gap-3">
             <div>
