@@ -68,10 +68,14 @@ export default function PendingRequestsPage() {
     setAuthLoading(false);
   }, [router]);
 
+  // A Supervisor always covers both branches regardless of what's stored on
+  // their own account (same as Admin/Reports Viewer) — see lib/branch.js.
+  const coversBothBranches = !user?.branch || user?.role === 'SUPERVISOR';
+
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     try {
-      const branchParam = !user?.branch && branch !== 'All' ? `&branch=${branch}` : '';
+      const branchParam = coversBothBranches && branch !== 'All' ? `&branch=${branch}` : '';
       const res = await API.get(`/logs/pending?dateFrom=${dateFrom || ''}&dateTo=${dateTo || ''}${branchParam}`);
       setRequests(res.data || []);
     } catch (err) {
@@ -79,7 +83,7 @@ export default function PendingRequestsPage() {
     } finally {
       setLoading(false);
     }
-  }, [dateFrom, dateTo, branch, user]);
+  }, [dateFrom, dateTo, branch, coversBothBranches]);
 
   useEffect(() => {
     if (user) fetchRequests();
@@ -353,7 +357,7 @@ export default function PendingRequestsPage() {
               to={dateTo}
               onChange={(f, t) => { setDateFrom(f); setDateTo(t); }}
             />
-            {!user?.branch && (
+            {coversBothBranches && (
               <select
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}

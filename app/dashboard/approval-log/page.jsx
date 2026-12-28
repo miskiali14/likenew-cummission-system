@@ -22,9 +22,12 @@ export default function ApprovalLogPage() {
   const [dateTo, setDateTo] = useState('');
   const [search, setSearch] = useState('');
   // 'All' (the default) shows both branches combined — only offered to a
-  // user who actually covers both (Admin, Reports Viewer, or a Supervisor
-  // scoped to no single branch); see the Branch select below.
+  // user who actually covers both (Admin, Reports Viewer, or a Supervisor,
+  // who always does); see the Branch select below.
   const [branch, setBranch] = useState('All');
+  // A Supervisor always covers both branches regardless of what's stored on
+  // their own account (same as Admin/Reports Viewer) — see lib/branch.js.
+  const coversBothBranches = !user?.branch || user?.role === 'SUPERVISOR';
 
   useEffect(() => {
     const storedToken = localStorage.getItem('token');
@@ -111,7 +114,7 @@ export default function ApprovalLogPage() {
             Every staff request ever approved — who approved it, and when.
           </p>
         </div>
-        {!user?.branch && (
+        {coversBothBranches && (
           <div>
             <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
             <select

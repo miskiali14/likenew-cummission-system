@@ -135,7 +135,7 @@ export default function UsersPage() {
         payload.branch = editBranch;
         payload.department = editDepartment;
       } else {
-        payload.branch = editBranch;
+        if (editTarget.role !== 'SUPERVISOR') payload.branch = editBranch;
         if (editTarget.role === 'VIEWER' || editTarget.role === 'APPROVER' || editTarget.role === 'SUPERVISOR') {
           payload.department = editDepartment;
         }
@@ -368,12 +368,12 @@ export default function UsersPage() {
                     <option value="REPORTS_VIEWER">REPORTS VIEWER (Financial + Print Reports)</option>
                     <option value="STAFF">STAFF (submits own logs for approval)</option>
                     <option value="APPROVER">APPROVER (reviews staff requests)</option>
-                    <option value="SUPERVISOR">SUPERVISOR (oversees Approvers)</option>
+                    <option value="SUPERVISOR">SUPERVISOR (oversees Approvers, both branches)</option>
                     <option value="VIEWER">VIEWER (read-only)</option>
                   </select>
                 </div>
 
-                {formData.role !== 'ADMIN' && formData.role !== 'STAFF' && (
+                {formData.role !== 'ADMIN' && formData.role !== 'STAFF' && formData.role !== 'SUPERVISOR' && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
                     <select
@@ -555,20 +555,22 @@ export default function UsersPage() {
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
-                <select
-                  value={editBranch}
-                  onChange={(e) => setEditBranch(e.target.value)}
-                  className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-                >
-                  <option value="HQ">HQ</option>
-                  <option value="KM5">KM5</option>
-                  {CROSS_BRANCH_ROLES.includes(editTarget.role) && (
-                    <option value="All">All Branches (KM5 + HQ)</option>
-                  )}
-                </select>
-              </div>
+              {editTarget.role !== 'SUPERVISOR' && (
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
+                  <select
+                    value={editBranch}
+                    onChange={(e) => setEditBranch(e.target.value)}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  >
+                    <option value="HQ">HQ</option>
+                    <option value="KM5">KM5</option>
+                    {CROSS_BRANCH_ROLES.includes(editTarget.role) && (
+                      <option value="All">All Branches (KM5 + HQ)</option>
+                    )}
+                  </select>
+                </div>
+              )}
 
               {editTarget.role === 'VIEWER' && (
                 <div>

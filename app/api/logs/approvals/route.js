@@ -34,9 +34,9 @@ export async function GET(request) {
       isWashingOrderEntry: false,
     };
     // A Supervisor oversees exactly one department, forced regardless of
-    // anything the client sends. Branch is either locked to the one they
-    // were scoped to, or — if they're unscoped (both branches) — filterable
-    // on demand via resolveBranch, same as Admin/Reports Viewer below.
+    // anything the client sends — but always covers both branches, same as
+    // Admin/Reports Viewer, so branch is only ever a filter (resolveBranch),
+    // never a restriction.
     if (user.role === 'SUPERVISOR') where.department = user.department;
     const branch = resolveBranch(user, searchParams);
     if (branch) where.branch = branch;
