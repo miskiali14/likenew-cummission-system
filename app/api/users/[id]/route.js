@@ -22,6 +22,7 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
     const body = await request.json();
     const data = {};
+    let employeeBranchDeptUpdate = null;
 
     if (body.password !== undefined) {
       if (!body.password || body.password.length < 6) {
@@ -42,9 +43,11 @@ export async function PATCH(request, { params }) {
       if (existingUser.role === 'STAFF') {
         // Re-linking to a different Employee defaults branch/department to
         // that employee's own — but an explicit branch/department below
-        // (sent in the same request) overrides that default, letting an
-        // Admin set a STAFF account's scope directly without touching the
-        // Employee record at all.
+        // (sent in the same request) overrides that default. Either way,
+        // the Employee record (not the User) is what a STAFF member's own
+        // log submissions actually read branch/department from (see
+        // app/api/logs/route.js), so it must be kept in sync here or a
+        // "moved" staff member keeps submitting under their old branch.
         if (body.employeeId !== undefined) {
           if (!body.employeeId) {
             return NextResponse.json({ message: 'Please select which employee this login belongs to' }, { status: 400 });
@@ -78,6 +81,14 @@ export async function PATCH(request, { params }) {
           }
           data.department = body.department;
         }
+
+        if (data.branch !== undefined || data.department !== undefined) {
+          employeeBranchDeptUpdate = {
+            employeeId: data.employeeId || existingUser.employeeId,
+            branch: data.branch,
+            department: data.department,
+          };
+        }
       } else {
         // Every other role: employeeId doesn't apply to them at all.
         if (body.employeeId !== undefined) {
@@ -102,7 +113,19 @@ export async function PATCH(request, { params }) {
       return NextResponse.json({ message: 'Nothing to update' }, { status: 400 });
     }
 
-    await prisma.user.update({ where: { id }, data });
+    if (employeeBranchDeptUpdate) {
+      const { employeeId, branch, department } = employeeBranchDeptUpdate;
+      const employeeData = {};
+      if (branch !== undefined) employeeData.branch = branch;
+      if (department !== undefined) employeeData.department = department;
+
+      await prisma.$transaction([
+        prisma.user.update({ where: { id }, data }),
+        prisma.employee.update({ where: { id: employeeId }, data: employeeData }),
+      ]);
+    } else {
+      await prisma.user.update({ where: { id }, data });
+    }
 
     return NextResponse.json({ message: 'User updated successfully' });
   } catch (error) {
