@@ -217,6 +217,7 @@ export async function DELETE(request, { params }) {
           status: existingLog.status,
           isSplitOrder: existingLog.isSplitOrder,
           isReturn: existingLog.isReturn,
+          originalStaffName: existingLog.originalStaffName,
           isWashingOrderEntry: existingLog.isWashingOrderEntry,
           assignedBy: existingLog.assignedBy,
           staffName: existingLog.staffName,

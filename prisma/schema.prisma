@@ -261,6 +261,12 @@ model Log {
   // accidental re-entry) never flagged as a Duplicate against the original.
   // See duplicateKey/getCommissionCountedIds in lib/duplicates.js.
   isReturn        Boolean    @default(false)
+  // Only set on a Return log — the name of the staff member who entered
+  // the original order (the earliest log found for the same orderId/
+  // department/branch at submission time, see app/api/logs/route.js).
+  // Lets anyone viewing the Return (Admin, Approver, reports) see who
+  // originally handled it without having to look up the other log.
+  originalStaffName String?
   // Set only by a "full access" Viewer's own Washing Order page (see
   // app/dashboard/washing-order/page.jsx) — a standalone pieces-per-day
   // tracker, not a paid Registrar entry. Never earns commission and never
@@ -318,6 +324,7 @@ model DeletedLog {
   status              LogStatus
   isSplitOrder        Boolean
   isReturn            Boolean    @default(false)
+  originalStaffName   String?
   isWashingOrderEntry Boolean
   assignedBy          String
   staffName           String

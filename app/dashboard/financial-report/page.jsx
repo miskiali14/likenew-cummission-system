@@ -666,8 +666,11 @@ export default function FinancialReportPage() {
                           </span>
                         )}
                         {log.isReturn && (
-                          <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 align-middle">
-                            Return
+                          <span
+                            className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 align-middle"
+                            title={log.originalStaffName ? `Original order entered by ${log.originalStaffName}` : undefined}
+                          >
+                            Return{log.originalStaffName ? ` (orig: ${log.originalStaffName})` : ''}
                           </span>
                         )}
                       </td>

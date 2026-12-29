@@ -63,6 +63,19 @@ export async function POST(request) {
         );
       }
 
+      // A Return names who originally handled this order — the earliest log
+      // found for the same orderId/department/branch, which may well be a
+      // different staff member (e.g. the order was first ironed by someone
+      // else and is now coming back for rework under this employee).
+      let originalStaffName = null;
+      if (isReturn) {
+        const original = await prisma.log.findFirst({
+          where: { orderId: Number(orderId), department: employee.department, branch: employee.branch },
+          orderBy: { createdAt: 'asc' },
+        });
+        originalStaffName = original?.staffName || null;
+      }
+
       const newRequest = await prisma.log.create({
         data: {
           orderId: Number(orderId),
@@ -79,6 +92,7 @@ export async function POST(request) {
           status: 'PENDING',
           isSplitOrder: Boolean(isSplitOrder),
           isReturn: Boolean(isReturn),
+          originalStaffName,
         },
       });
 
@@ -153,6 +167,15 @@ export async function POST(request) {
       resolvedRegistrarId = registrar.id;
     }
 
+    let originalStaffName = null;
+    if (isReturn) {
+      const original = await prisma.log.findFirst({
+        where: { orderId: Number(orderId), department, branch },
+        orderBy: { createdAt: 'asc' },
+      });
+      originalStaffName = original?.staffName || null;
+    }
+
     const newLog = await prisma.log.create({
       data: {
         orderId: Number(orderId),
@@ -172,6 +195,7 @@ export async function POST(request) {
         status: 'APPROVED',
         isSplitOrder: Boolean(isSplitOrder),
         isReturn: Boolean(isReturn),
+        originalStaffName,
         isWashingOrderEntry: role === 'VIEWER',
       },
     });

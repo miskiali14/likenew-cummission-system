@@ -489,8 +489,11 @@ export default function MyLogsPage() {
                         </span>
                       )}
                       {req.isReturn && (
-                        <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle">
-                          <Undo2 size={10} /> Return
+                        <span
+                          className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle"
+                          title={req.originalStaffName ? `Original order entered by ${req.originalStaffName}` : undefined}
+                        >
+                          <Undo2 size={10} /> Return{req.originalStaffName ? ` (orig: ${req.originalStaffName})` : ''}
                         </span>
                       )}
                     </td>
