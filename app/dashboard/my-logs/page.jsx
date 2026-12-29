@@ -307,6 +307,14 @@ export default function MyLogsPage() {
               </span>
             </div>
           )}
+          {orderLookup?.crossDepartmentReturn && (
+            <div className="sm:col-span-3 flex items-start gap-2 text-sm bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-300 rounded-xl p-3">
+              <Undo2 size={16} className="mt-0.5 shrink-0" />
+              <span>
+                Order #{orderId} was marked as a Return in {orderLookup.crossDepartmentReturn.department === 'IRONING' ? 'Ironing' : 'Washing'}, by {orderLookup.crossDepartmentReturn.staffName} on {orderLookup.crossDepartmentReturn.date}.
+              </span>
+            </div>
+          )}
           <div className="sm:col-span-3">
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
               <input
