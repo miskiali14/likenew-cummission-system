@@ -39,6 +39,7 @@ import {
   X,
   Printer,
   Split,
+  Undo2,
   Search
 } from 'lucide-react';
 
@@ -887,6 +888,11 @@ export default function DashboardPage() {
                                   <Split size={10} /> Split
                                 </span>
                               )}
+                              {item.isReturn && (
+                                <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle">
+                                  <Undo2 size={10} /> Return
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 px-3">
                               <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-slate-100 dark:bg-ink-700 text-slate-700 dark:text-ink-300 border border-slate-200 dark:border-ink-600">
@@ -1212,6 +1218,11 @@ export default function DashboardPage() {
                                   <Split size={10} /> Split
                                 </span>
                               )}
+                              {item.isReturn && (
+                                <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle">
+                                  <Undo2 size={10} /> Return
+                                </span>
+                              )}
                             </td>
                             {!user?.branch && (
                               <td className="py-3 px-2 text-slate-600 dark:text-ink-300">{item.branch}</td>
@@ -1446,6 +1457,11 @@ export default function DashboardPage() {
                               {item.isSplitOrder && (
                                 <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200 align-middle">
                                   <Split size={10} /> Split
+                                </span>
+                              )}
+                              {item.isReturn && (
+                                <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle">
+                                  <Undo2 size={10} /> Return
                                 </span>
                               )}
                             </td>

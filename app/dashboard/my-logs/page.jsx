@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, DollarSign, TrendingUp, Package, Printer } from 'lucide-react';
+import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, Undo2, DollarSign, TrendingUp, Package, Printer } from 'lucide-react';
 import DateRangePicker from '@/components/DateRangePicker';
 import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
@@ -19,6 +19,7 @@ export default function MyLogsPage() {
   const [quantity, setQuantity] = useState('');
   const [shift, setShift] = useState('SHIFT_1');
   const [isSplitOrder, setIsSplitOrder] = useState(false);
+  const [isReturn, setIsReturn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -136,6 +137,7 @@ export default function MyLogsPage() {
     () => ({
       totalPending: rangeRequests.filter((r) => r.status === 'PENDING').length,
       totalSplit: rangeRequests.filter((r) => r.isSplitOrder).length,
+      totalReturn: rangeRequests.filter((r) => r.isReturn).length,
     }),
     [rangeRequests]
   );
@@ -145,10 +147,11 @@ export default function MyLogsPage() {
     setError('');
     setSubmitting(true);
     try {
-      await API.post('/logs', { orderId, quantity, shift, isSplitOrder });
+      await API.post('/logs', { orderId, quantity, shift, isSplitOrder, isReturn });
       setOrderId('');
       setQuantity('');
       setIsSplitOrder(false);
+      setIsReturn(false);
       fetchRequests();
     } catch (err) {
       setError(err.response?.data?.message || 'An error occurred while submitting your request');
@@ -276,6 +279,17 @@ export default function MyLogsPage() {
               This is a Split Order (shared with another staff member) — it won&apos;t earn commission
             </label>
           </div>
+          <div className="sm:col-span-3">
+            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isReturn}
+                onChange={(e) => setIsReturn(e.target.checked)}
+                className="rounded border-slate-300 dark:border-ink-600 text-brand-600 focus:ring-brand-500"
+              />
+              This is a Return (same order coming back for rework) — it won&apos;t earn commission
+            </label>
+          </div>
           <div className="sm:col-span-3 flex justify-end">
             <button
               type="submit"
@@ -292,7 +306,7 @@ export default function MyLogsPage() {
       {/* STATUS OVERVIEW — same breakdown Sales/QC/Admin see on Pending
           Requests, scoped to this staff member's own requests and the
           selected date range below. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
           <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-amber-600" />
           <div className="p-3 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/40 dark:to-amber-800/40 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-100 dark:border-amber-800">
@@ -311,6 +325,16 @@ export default function MyLogsPage() {
           <div>
             <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Split</p>
             <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{rangeStatusTotals.totalSplit}</h3>
+          </div>
+        </div>
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-400 to-purple-600" />
+          <div className="p-3 bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/40 dark:to-purple-800/40 text-purple-600 dark:text-purple-400 rounded-xl border border-purple-100 dark:border-purple-800">
+            <Undo2 size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Return</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{rangeStatusTotals.totalReturn}</h3>
           </div>
         </div>
       </div>
@@ -423,6 +447,11 @@ export default function MyLogsPage() {
                       {req.isSplitOrder && (
                         <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200 align-middle">
                           <Split size={10} /> Split
+                        </span>
+                      )}
+                      {req.isReturn && (
+                        <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle">
+                          <Undo2 size={10} /> Return
                         </span>
                       )}
                     </td>

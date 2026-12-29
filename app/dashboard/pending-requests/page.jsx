@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Timer, Edit2, Trash2, AlertTriangle, Search, Printer } from 'lucide-react';
+import { Loader2, Hourglass, Check, X, Inbox, ClipboardList, Split, Undo2, Timer, Edit2, Trash2, AlertTriangle, Search, Printer } from 'lucide-react';
 import { findDuplicateOrderKeys, duplicateKey } from '@/lib/duplicates';
 import { groupLogsByStaff } from '@/lib/logsDisplay';
 import StaffSummaryReport from '@/components/StaffSummaryReport';
@@ -185,13 +185,15 @@ export default function PendingRequestsPage() {
   }, [todaysLogs]);
 
   // Counts for the selected date range (and search, where applicable) —
-  // Pending from the list above, Split counted across both Pending and
-  // Today's Logs since a split order can be either status.
+  // Pending from the list above, Split/Return counted across both Pending
+  // and Today's Logs since either can be in either status.
   const overviewTotals = useMemo(
     () => ({
       totalPending: filteredRequests.length,
       totalSplit:
         requests.filter((r) => r.isSplitOrder).length + todaysLogs.filter((l) => l.isSplitOrder).length,
+      totalReturn:
+        requests.filter((r) => r.isReturn).length + todaysLogs.filter((l) => l.isReturn).length,
     }),
     [filteredRequests, requests, todaysLogs]
   );
@@ -324,9 +326,10 @@ export default function PendingRequestsPage() {
         </p>
       </div>
 
-      {/* OVERVIEW — Pending from the list below, Split across both Pending
-          and Today's Logs; follows the same date range/search as each. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {/* OVERVIEW — Pending from the list below, Split/Return across both
+          Pending and Today's Logs; follows the same date range/search as
+          each. */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
           <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-amber-600" />
           <div className="p-3 bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-900/40 dark:to-amber-800/40 text-amber-600 dark:text-amber-400 rounded-xl border border-amber-100 dark:border-amber-800">
@@ -345,6 +348,16 @@ export default function PendingRequestsPage() {
           <div>
             <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Split</p>
             <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{overviewTotals.totalSplit}</h3>
+          </div>
+        </div>
+        <div className="group relative bg-white dark:bg-ink-800 border border-slate-200/80 dark:border-ink-700 p-5 rounded-2xl flex items-center gap-4 shadow-sm overflow-hidden">
+          <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-purple-400 to-purple-600" />
+          <div className="p-3 bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-900/40 dark:to-purple-800/40 text-purple-600 dark:text-purple-400 rounded-xl border border-purple-100 dark:border-purple-800">
+            <Undo2 size={26} />
+          </div>
+          <div>
+            <p className="text-xs uppercase font-semibold text-slate-400 dark:text-ink-500 tracking-wide">Total Return</p>
+            <h3 className="text-2xl font-bold text-slate-800 dark:text-white mt-0.5 tabular-nums">{overviewTotals.totalReturn}</h3>
           </div>
         </div>
       </div>
@@ -426,6 +439,11 @@ export default function PendingRequestsPage() {
                   {req.isSplitOrder && (
                     <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-600 border border-blue-200 align-middle">
                       <Split size={10} /> Split
+                    </span>
+                  )}
+                  {req.isReturn && (
+                    <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle">
+                      <Undo2 size={10} /> Return
                     </span>
                   )}
                   <span className="mx-2 text-slate-400">·</span>
@@ -544,6 +562,11 @@ export default function PendingRequestsPage() {
                               <Split size={10} /> Split
                             </span>
                           )}
+                          {item.isReturn && (
+                            <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 text-purple-600 border border-purple-200 align-middle">
+                              <Undo2 size={10} /> Return
+                            </span>
+                          )}
                         </td>
                         {!user?.branch && (
                           <td className="py-3 px-2 text-slate-600 dark:text-ink-300">{item.branch}</td>
@@ -646,7 +669,7 @@ export default function PendingRequestsPage() {
             {filteredRequests.map((req) => (
               <tr key={req.id}>
                 <td className="p-2.5 border border-slate-200 font-bold">
-                  #{req.orderId}{req.isSplitOrder ? ' (Split)' : ''}
+                  #{req.orderId}{req.isSplitOrder ? ' (Split)' : ''}{req.isReturn ? ' (Return)' : ''}
                 </td>
                 {!user?.branch && (
                   <td className="p-2.5 border border-slate-200">

@@ -88,6 +88,7 @@ export async function PATCH(request, { params }) {
           : Number(body.durationMinutes);
     }
     if (body.isSplitOrder !== undefined) data.isSplitOrder = Boolean(body.isSplitOrder);
+    if (body.isReturn !== undefined) data.isReturn = Boolean(body.isReturn);
 
     if (body.employeeId !== undefined && body.employeeId !== existingLog.employeeId) {
       const employee = await prisma.employee.findUnique({ where: { id: body.employeeId } });
@@ -215,6 +216,7 @@ export async function DELETE(request, { params }) {
           branch: existingLog.branch,
           status: existingLog.status,
           isSplitOrder: existingLog.isSplitOrder,
+          isReturn: existingLog.isReturn,
           isWashingOrderEntry: existingLog.isWashingOrderEntry,
           assignedBy: existingLog.assignedBy,
           staffName: existingLog.staffName,

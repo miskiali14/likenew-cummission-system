@@ -665,6 +665,11 @@ export default function FinancialReportPage() {
                             Split
                           </span>
                         )}
+                        {log.isReturn && (
+                          <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 align-middle">
+                            Return
+                          </span>
+                        )}
                       </td>
                       {isAllStaffSelected && <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{log.staffName}</td>}
                       {isAllStaffSelected && <td className="py-3 px-3 text-slate-600 dark:text-ink-300">{log.branch}</td>}
@@ -695,9 +700,11 @@ export default function FinancialReportPage() {
                             title={
                               log.isSplitOrder
                                 ? 'Split order — commission not counted'
-                                : log.isWashingOrderEntry
-                                  ? 'Washing Order entry — no commission'
-                                  : 'Duplicate order — commission not counted'
+                                : log.isReturn
+                                  ? 'Return — commission not counted'
+                                  : log.isWashingOrderEntry
+                                    ? 'Washing Order entry — no commission'
+                                    : 'Duplicate order — commission not counted'
                             }
                           >
                             $0.00

@@ -255,6 +255,12 @@ model Log {
   // quantity/order totals in reports, but never earns commission. See
   // getCommissionCountedIds in lib/duplicates.js.
   isSplitOrder    Boolean    @default(false)
+  // The same physical order being reworked/re-pressed under its original
+  // orderId (e.g. a defect found in Ironing) — still counted toward
+  // quantity/order totals, but never earns commission, and (unlike an
+  // accidental re-entry) never flagged as a Duplicate against the original.
+  // See duplicateKey/getCommissionCountedIds in lib/duplicates.js.
+  isReturn        Boolean    @default(false)
   // Set only by a "full access" Viewer's own Washing Order page (see
   // app/dashboard/washing-order/page.jsx) — a standalone pieces-per-day
   // tracker, not a paid Registrar entry. Never earns commission and never
@@ -311,6 +317,7 @@ model DeletedLog {
   branch              String
   status              LogStatus
   isSplitOrder        Boolean
+  isReturn            Boolean    @default(false)
   isWashingOrderEntry Boolean
   assignedBy          String
   staffName           String

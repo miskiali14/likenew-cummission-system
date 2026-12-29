@@ -22,7 +22,7 @@ export async function POST(request) {
     }
 
     const body = await request.json();
-    const { orderId, quantity, shift, durationMinutes, isSplitOrder } = body;
+    const { orderId, quantity, shift, durationMinutes, isSplitOrder, isReturn } = body;
     const role = user.role;
 
     // STAFF submits their own request — no Employee/Registrar/branch/
@@ -42,10 +42,15 @@ export async function POST(request) {
       // route.js), so it's no longer in this table and can be resubmitted;
       // a still-pending or already-approved one blocks a repeat. Scoped to
       // this employee only, since a split order deliberately reuses the
-      // same orderId for a different staff member's own portion.
-      const existing = await prisma.log.findFirst({
-        where: { employeeId: employee.id, orderId: Number(orderId) },
-      });
+      // same orderId for a different staff member's own portion. A Return
+      // (isReturn) is the one deliberate exception — the same order coming
+      // back under its original orderId for rework, so it must be allowed
+      // to reuse it even though this employee already has a log for it.
+      const existing = isReturn
+        ? null
+        : await prisma.log.findFirst({
+            where: { employeeId: employee.id, orderId: Number(orderId) },
+          });
       if (existing) {
         return NextResponse.json(
           {
@@ -73,6 +78,7 @@ export async function POST(request) {
           branch: employee.branch,
           status: 'PENDING',
           isSplitOrder: Boolean(isSplitOrder),
+          isReturn: Boolean(isReturn),
         },
       });
 
@@ -165,6 +171,7 @@ export async function POST(request) {
         branch,
         status: 'APPROVED',
         isSplitOrder: Boolean(isSplitOrder),
+        isReturn: Boolean(isReturn),
         isWashingOrderEntry: role === 'VIEWER',
       },
     });

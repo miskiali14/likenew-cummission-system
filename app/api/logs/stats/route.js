@@ -33,7 +33,7 @@ export async function GET(request) {
       prisma.log.count({ where: whereClause }),
       prisma.log.findMany({
         where: whereClause,
-        select: { id: true, orderId: true, quantity: true, department: true, branch: true, createdAt: true, isSplitOrder: true, isWashingOrderEntry: true },
+        select: { id: true, orderId: true, quantity: true, department: true, branch: true, createdAt: true, isSplitOrder: true, isReturn: true, isWashingOrderEntry: true },
       }),
     ]);
 
