@@ -40,13 +40,13 @@ export async function POST(request) {
       // Block the same staff member from submitting the same order twice —
       // a rejected request is deleted (see DELETE in app/api/logs/[id]/
       // route.js), so it's no longer in this table and can be resubmitted;
-      // a still-pending or already-approved one blocks a repeat. Scoped to
-      // this employee only, since a split order deliberately reuses the
-      // same orderId for a different staff member's own portion. A Return
-      // (isReturn) is the one deliberate exception — the same order coming
-      // back under its original orderId for rework, so it must be allowed
-      // to reuse it even though this employee already has a log for it.
-      const existing = isReturn
+      // a still-pending or already-approved one blocks a repeat. A Return
+      // (isReturn) or a Split (isSplitOrder) are the deliberate exceptions —
+      // both deliberately reuse the same orderId (a Return for the same
+      // employee reworking it, a Split for their own separate portion of
+      // it), so either must be allowed to reuse it even though this
+      // employee already has a log for it.
+      const existing = isReturn || isSplitOrder
         ? null
         : await prisma.log.findFirst({
             where: { employeeId: employee.id, orderId: Number(orderId) },
