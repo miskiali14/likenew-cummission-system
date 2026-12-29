@@ -4,12 +4,14 @@ import { requireAuth } from '@/lib/auth';
 import { isToday } from '@/lib/date';
 
 // Update an order — Admin can edit any log, any date. A "full access"
-// Viewer (canManageLogs) or an APPROVER can edit any log in their own
-// branch/department, any date (an APPROVER's branch/department are always
-// set, unlike a Viewer's, which can be null = both). Sales/QC can only edit
-// logs in their own branch that were registered today. Any of orderId,
-// quantity, shift, employeeId, durationMinutes may be included; only the
-// fields present in the body are changed.
+// Viewer (canManageLogs), an APPROVER, or a SUPERVISOR can edit any log in
+// their own branch/department, any date (an APPROVER's/SUPERVISOR's
+// branch/department are always set — or null for a cross-branch
+// Supervisor — unlike a Viewer's, which can be null = both). Sales/QC can
+// only edit logs in their own branch that were registered today. Any of
+// orderId, quantity, shift, employeeId, durationMinutes, isSplitOrder,
+// isReturn may be included; only the fields present in the body are
+// changed.
 export async function PATCH(request, { params }) {
   const auth = requireAuth(request, ['ADMIN', 'SALES', 'QUALITY_CONTROL', 'VIEWER', 'APPROVER', 'SUPERVISOR']);
   if (auth.response) return auth.response;
@@ -27,10 +29,17 @@ export async function PATCH(request, { params }) {
     if (!existingLog) {
       return NextResponse.json({ message: 'Log not found' }, { status: 404 });
     }
-    // A pending STAFF request is reviewed (approved/rejected) only by
-    // Admin — Sales/QC/Viewer/Approver can't edit it out from under that
-    // review (an Approver reviews it via approve/reject, not a generic edit).
-    if (existingLog.status === 'PENDING' && user.role !== 'ADMIN') {
+    // A pending STAFF request can be corrected (e.g. a wrong quantity) by
+    // Admin or the Approver/Supervisor reviewing it, before they approve or
+    // reject it — Sales/QC/Viewer still can't touch it, since they're not
+    // part of that review. The branch/department scoping below still
+    // applies to an Approver/Supervisor, same as for an already-approved log.
+    if (
+      existingLog.status === 'PENDING' &&
+      user.role !== 'ADMIN' &&
+      user.role !== 'APPROVER' &&
+      user.role !== 'SUPERVISOR'
+    ) {
       return NextResponse.json(
         { message: 'This request is still pending review — approve or reject it instead of editing it' },
         { status: 403 }

@@ -42,9 +42,12 @@ export default function PendingRequestsPage() {
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
 
-  // The already-approved order currently open in the Edit modal — null when closed.
+  // The order (pending or already-approved) currently open in the Edit
+  // modal — null when closed. A pending request only exposes its own
+  // fields (Order ID/Quantity/Shift/Split/Return), not Employee/Duration,
+  // since those are set by the Approver separately when approving.
   const [editingOrderLog, setEditingOrderLog] = useState(null);
-  const [editOrderForm, setEditOrderForm] = useState({ orderId: '', quantity: '', shift: 'SHIFT_1', employeeId: '', durationMinutes: '' });
+  const [editOrderForm, setEditOrderForm] = useState({ orderId: '', quantity: '', shift: 'SHIFT_1', employeeId: '', durationMinutes: '', isSplitOrder: false, isReturn: false });
   const [editOrderEmployees, setEditOrderEmployees] = useState([]);
   const [savingOrderEdit, setSavingOrderEdit] = useState(false);
   const [search, setSearch] = useState('');
@@ -244,11 +247,19 @@ export default function PendingRequestsPage() {
       shift: log.shift,
       employeeId: log.employeeId || '',
       durationMinutes: log.durationMinutes ?? '',
+      isSplitOrder: Boolean(log.isSplitOrder),
+      isReturn: Boolean(log.isReturn),
     });
-    try {
-      const res = await API.get(`/employees?branch=${log.branch}&department=${log.department}`);
-      setEditOrderEmployees(res.data || []);
-    } catch {
+    // A still-pending request has no Employee/Duration to edit here — those
+    // only apply once it's approved — so skip loading the Employee picker.
+    if (log.status !== 'PENDING') {
+      try {
+        const res = await API.get(`/employees?branch=${log.branch}&department=${log.department}`);
+        setEditOrderEmployees(res.data || []);
+      } catch {
+        setEditOrderEmployees([]);
+      }
+    } else {
       setEditOrderEmployees([]);
     }
   };
@@ -262,17 +273,29 @@ export default function PendingRequestsPage() {
     e.preventDefault();
     if (!editingOrderLog) return;
 
+    const isPending = editingOrderLog.status === 'PENDING';
+    const payload = isPending
+      ? {
+          orderId: Number(editOrderForm.orderId),
+          quantity: Number(editOrderForm.quantity),
+          shift: editOrderForm.shift,
+          isSplitOrder: editOrderForm.isSplitOrder,
+          isReturn: editOrderForm.isReturn,
+        }
+      : {
+          orderId: Number(editOrderForm.orderId),
+          quantity: Number(editOrderForm.quantity),
+          shift: editOrderForm.shift,
+          employeeId: editOrderForm.employeeId,
+          durationMinutes: editOrderForm.durationMinutes === '' ? null : Number(editOrderForm.durationMinutes),
+        };
+
     setSavingOrderEdit(true);
     try {
-      await API.patch(`/logs/${editingOrderLog.id}`, {
-        orderId: Number(editOrderForm.orderId),
-        quantity: Number(editOrderForm.quantity),
-        shift: editOrderForm.shift,
-        employeeId: editOrderForm.employeeId,
-        durationMinutes: editOrderForm.durationMinutes === '' ? null : Number(editOrderForm.durationMinutes),
-      });
+      await API.patch(`/logs/${editingOrderLog.id}`, payload);
       closeEditOrderModal();
-      fetchReportData();
+      if (isPending) fetchRequests();
+      else fetchReportData();
     } catch (err) {
       alert(err.response?.data?.message || 'An error occurred while saving the order');
     } finally {
@@ -464,6 +487,13 @@ export default function PendingRequestsPage() {
                 </div>
                 {!isReadOnly && (
                   <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => openEditOrderModal(req)}
+                      className="p-1.5 text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 rounded"
+                      title="Edit Request"
+                    >
+                      <Edit2 size={14} />
+                    </button>
                     <button
                       onClick={() => openApprovePopup(req)}
                       className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 py-1.5 text-xs font-semibold transition"
@@ -703,7 +733,7 @@ export default function PendingRequestsPage() {
         <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-50">
           <div className="bg-white dark:bg-ink-800 rounded-xl shadow-xl w-full max-w-lg p-6 space-y-4">
             <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-              Edit Order #{editingOrderLog.orderId}
+              {editingOrderLog.status === 'PENDING' ? 'Edit Request' : 'Edit Order'} #{editingOrderLog.orderId}
             </h2>
             <form onSubmit={handleSaveOrderEdit} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
@@ -741,34 +771,59 @@ export default function PendingRequestsPage() {
                     <option value="SHIFT_2">SHIFT 2</option>
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Duration (Min) — optional</label>
-                  <input
-                    type="number"
-                    placeholder="Leave blank if not known yet"
-                    value={editOrderForm.durationMinutes}
-                    onChange={(e) => setEditOrderForm({ ...editOrderForm, durationMinutes: e.target.value })}
-                    className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
-                  />
-                </div>
+                {editingOrderLog.status !== 'PENDING' && (
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Duration (Min) — optional</label>
+                    <input
+                      type="number"
+                      placeholder="Leave blank if not known yet"
+                      value={editOrderForm.durationMinutes}
+                      onChange={(e) => setEditOrderForm({ ...editOrderForm, durationMinutes: e.target.value })}
+                      className="w-full border border-slate-200 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none"
+                    />
+                  </div>
+                )}
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Staff Member</label>
-                <select
-                  required
-                  value={editOrderForm.employeeId}
-                  onChange={(e) => setEditOrderForm({ ...editOrderForm, employeeId: e.target.value })}
-                  className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
-                >
-                  {editOrderEmployees.length === 0 && <option value="">Loading employees…</option>}
-                  {editOrderEmployees.map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {editingOrderLog.status === 'PENDING' ? (
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editOrderForm.isSplitOrder}
+                      onChange={(e) => setEditOrderForm({ ...editOrderForm, isSplitOrder: e.target.checked })}
+                      className="rounded border-slate-300 dark:border-ink-600 text-brand-600 focus:ring-brand-500"
+                    />
+                    This is a Split Order (shared with another staff member)
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={editOrderForm.isReturn}
+                      onChange={(e) => setEditOrderForm({ ...editOrderForm, isReturn: e.target.checked })}
+                      className="rounded border-slate-300 dark:border-ink-600 text-brand-600 focus:ring-brand-500"
+                    />
+                    This is a Return (same order coming back for rework)
+                  </label>
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 dark:text-ink-300 mb-1">Staff Member</label>
+                  <select
+                    required
+                    value={editOrderForm.employeeId}
+                    onChange={(e) => setEditOrderForm({ ...editOrderForm, employeeId: e.target.value })}
+                    className="w-full border border-slate-200 dark:border-ink-600 bg-white dark:bg-ink-700 dark:text-white rounded-xl p-2.5 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none cursor-pointer"
+                  >
+                    {editOrderEmployees.length === 0 && <option value="">Loading employees…</option>}
+                    {editOrderEmployees.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
