@@ -315,17 +315,19 @@ export default function MyLogsPage() {
               </span>
             </div>
           )}
-          <div className="sm:col-span-3">
-            <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={isSplitOrder}
-                onChange={(e) => setIsSplitOrder(e.target.checked)}
-                className="rounded border-slate-300 dark:border-ink-600 text-brand-600 focus:ring-brand-500"
-              />
-              This is a Split Order (shared with another staff member) — it won&apos;t earn commission
-            </label>
-          </div>
+          {user?.department !== 'WASHING' && (
+            <div className="sm:col-span-3">
+              <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isSplitOrder}
+                  onChange={(e) => setIsSplitOrder(e.target.checked)}
+                  className="rounded border-slate-300 dark:border-ink-600 text-brand-600 focus:ring-brand-500"
+                />
+                This is a Split Order (shared with another staff member) — it won&apos;t earn commission
+              </label>
+            </div>
+          )}
           <div className="sm:col-span-3">
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
               <input
