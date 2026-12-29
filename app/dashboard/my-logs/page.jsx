@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, Undo2, DollarSign, TrendingUp, Package, Printer } from 'lucide-react';
+import { Loader2, Inbox, Send, Hourglass, CheckCircle2, Split, Undo2, DollarSign, TrendingUp, Package, Printer, AlertTriangle } from 'lucide-react';
 import DateRangePicker from '@/components/DateRangePicker';
 import { calculateOrderCommission } from '@/lib/commission';
 import { getCommissionCountedIds } from '@/lib/duplicates';
@@ -22,6 +22,7 @@ export default function MyLogsPage() {
   const [isReturn, setIsReturn] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [orderLookup, setOrderLookup] = useState(null);
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +64,28 @@ export default function MyLogsPage() {
   useEffect(() => {
     if (user) fetchRequests();
   }, [user, fetchRequests]);
+
+  // As the staff member types an Order ID, check whether it was already
+  // entered before (by them or by a colleague in the same department/
+  // branch — e.g. the order was first ironed by someone else and is now
+  // coming back for rework) so they can see who handled it and decide
+  // whether to check "This is a Return". Debounced so it doesn't fire on
+  // every keystroke.
+  useEffect(() => {
+    if (!orderId || !user) {
+      setOrderLookup(null);
+      return;
+    }
+    const timeout = setTimeout(async () => {
+      try {
+        const res = await API.get(`/logs/order-lookup?orderId=${orderId}`);
+        setOrderLookup(res.data);
+      } catch {
+        setOrderLookup(null);
+      }
+    }, 450);
+    return () => clearTimeout(timeout);
+  }, [orderId, user]);
 
   // Today's own performance — Orders/Pieces count every order submitted
   // today regardless of status, same as the Daily Totals table below, so
@@ -152,6 +175,7 @@ export default function MyLogsPage() {
       setQuantity('');
       setIsSplitOrder(false);
       setIsReturn(false);
+      setOrderLookup(null);
       fetchRequests();
     } catch (err) {
       setError(err.response?.data?.message || 'An error occurred while submitting your request');
@@ -268,6 +292,21 @@ export default function MyLogsPage() {
               <option value="SHIFT_2">SHIFT 2</option>
             </select>
           </div>
+          {orderLookup?.exists && (
+            <div className="sm:col-span-3 flex items-start gap-2 text-sm bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 rounded-xl p-3">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+              <span>
+                Order #{orderId} was already entered{orderLookup.isSameEmployee ? ' by you' : ` by ${orderLookup.staffName}`} on {orderLookup.date} ({orderLookup.quantity} pcs){orderLookup.isReturn ? ' as a Return' : ''}.
+                {orderLookup.isSameEmployee && orderLookup.status === 'PENDING'
+                  ? ' You already have a pending request for this order.'
+                  : orderLookup.isSameEmployee && orderLookup.status === 'APPROVED' && !orderLookup.isReturn
+                  ? " If it's coming back for rework, check \"This is a Return\" below before submitting again."
+                  : !orderLookup.isSameEmployee
+                  ? " If this is the same order coming back for rework, check \"This is a Return\" below."
+                  : ''}
+              </span>
+            </div>
+          )}
           <div className="sm:col-span-3">
             <label className="flex items-center gap-2 text-sm text-slate-600 dark:text-ink-300 cursor-pointer select-none">
               <input
