@@ -456,10 +456,6 @@ model Complaint {
   customerName   String
   phone          String?
   orderId        String?           // free-text reference to the related order, if any
-  // Set automatically (never client-supplied) when a SUPERVISOR logs a
-  // Damaged Item complaint spotted during washing/ironing — lets Customer
-  // Care see which department it came from. Null for every other creator.
-  reportedDepartment Department?
   // More than one can apply to a single complaint (e.g. both a damaged
   // item and a delayed order).
   category       ComplaintCategory[] @default([OTHER])
@@ -487,6 +483,41 @@ model Complaint {
   resolvedByName String?
   date           String            // YYYY-MM-DD, when it was logged
   createdAt      DateTime          @default(now())
+  resolvedAt     DateTime?
+
+  @@index([branch, status])
+}
+
+enum DamageReportStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+// A production-side damage report — a Supervisor flags an item damaged
+// during washing/ironing so Customer Care can call the customer and sort
+// it out. Deliberately separate from Complaint: this is the company's own
+// production mistake, not a customer-filed complaint, and only
+// SUPERVISOR/ADMIN/CUSTOMER_CARE ever touch it.
+model DamageReport {
+  id             String             @id @default(uuid())
+  branch         String             // HQ or KM5
+  department     Department         // WASHING or IRONING — from the reporting Supervisor's account
+  customerName   String
+  phone          String?
+  orderId        String?            // free-text reference to the related order, if any
+  description    String
+  status         DamageReportStatus @default(OPEN)
+  resolutionNotes String?
+  // The actual account that created this — set automatically from the
+  // session, never client-supplied.
+  createdById    String?
+  createdByName  String?            // denormalized Supervisor name, for display
+  // The real person who personally resolved this — Customer Care/Admin
+  // logins can be shared, so this traces it back to whoever actually did it.
+  resolvedByName String?
+  date           String             // YYYY-MM-DD, when it was logged
+  createdAt      DateTime           @default(now())
   resolvedAt     DateTime?
 
   @@index([branch, status])

@@ -69,13 +69,9 @@ export default function ComplaintsPage() {
   // branches; everyone who can see complaints can also manage/resolve them —
   // Sales/Call Center mark one PASSED when they can't resolve it themselves,
   // so Customer Care can pick it up.
-  const canSeeAllBranches = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user?.role);
+  const canSeeAllBranches = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user?.role);
   const canManage = ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user?.role);
   const canDelete = ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS'].includes(user?.role);
-  // SUPERVISOR can see every complaint (incl. resolution details, once
-  // resolved) but can't act on one — resolving/editing/deleting stays
-  // Customer Care's job, not theirs.
-  const canSeeResolution = canManage || user?.role === 'SUPERVISOR';
   // Only the people who actually pick up passed-along complaints need the
   // "Passed" tab/count — Sales and Call Center can still pass one off (see
   // the per-row action button), they just don't need this view themselves.
@@ -93,7 +89,7 @@ export default function ComplaintsPage() {
       return;
     }
     const parsedUser = JSON.parse(storedUser);
-    if (!['ADMIN', 'SALES', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(parsedUser.role)) {
+    if (!['ADMIN', 'SALES', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(parsedUser.role)) {
       router.push('/dashboard');
       return;
     }
@@ -400,7 +396,7 @@ export default function ComplaintsPage() {
                   <th className="p-3">Details</th>
                   <th className="p-3">Date</th>
                   <th className="p-3">Status</th>
-                  {canSeeResolution && <th className="p-3">Resolution</th>}
+                  {canManage && <th className="p-3">Resolution</th>}
                   {canManage && <th className="p-3 text-right">Actions</th>}
                 </tr>
               </thead>
@@ -413,7 +409,6 @@ export default function ComplaintsPage() {
                         {canSeeAllBranches && <div>{c.branch}{c.phone ? ` · ${c.phone}` : ''}</div>}
                         {!canSeeAllBranches && c.phone && <div>{c.phone}</div>}
                         {c.orderId && <div>Order #{c.orderId}</div>}
-                        {c.reportedDepartment && <div>Spotted in {c.reportedDepartment === 'WASHING' ? 'Washing' : 'Ironing'}</div>}
                         {c.loggedByName && <div>Logged by {c.loggedByName}</div>}
                       </div>
                     </td>
@@ -433,7 +428,7 @@ export default function ComplaintsPage() {
                         {STATUS_LABEL[c.status]}
                       </span>
                     </td>
-                    {canSeeResolution && (
+                    {canManage && (
                       <td className="p-3 min-w-[130px] max-w-xs text-gray-600 dark:text-ink-300 whitespace-normal break-words">
                         {c.resolutionNotes || c.responsibleDepartment?.length > 0 ? (
                           <div className="space-y-1">
