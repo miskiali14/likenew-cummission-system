@@ -14,12 +14,14 @@ const VALID_RESPONSIBLE_DEPARTMENTS = [
 ];
 
 // Update a complaint (status, resolution notes, details) — Admin, Customer
-// Care, Sales, Call Center, and Supervisor can all manage/resolve
-// complaints now; if Sales or Call Center can't resolve one themselves,
-// they mark it PASSED so Customer Care picks it up. Resolving requires
-// saying which team/branch was actually responsible for the issue.
+// Care, Sales, and Call Center can all manage/resolve complaints; if Sales
+// or Call Center can't resolve one themselves, they mark it PASSED so
+// Customer Care picks it up. Resolving requires saying which team/branch
+// was actually responsible for the issue. Supervisor is read-only here —
+// they can see every complaint (see GET) but resolving is Customer Care's
+// job, not theirs.
 export async function PATCH(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR']);
+  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -99,9 +101,9 @@ export async function PATCH(request, { params }) {
   }
 }
 
-// Delete a complaint — Admin, Customer Care, and Supervisor, any branch.
+// Delete a complaint — Admin and Customer Care only, any branch.
 export async function DELETE(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS', 'SUPERVISOR']);
+  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS']);
   if (auth.response) return auth.response;
 
   try {
