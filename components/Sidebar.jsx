@@ -289,7 +289,10 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
               {/* SUPERVISOR only — oversight of every branch-level Approver
                   in their department; a plain APPROVER doesn't get this. */}
               {userRole === 'SUPERVISOR' && (
-                <NavLink href="/dashboard/approval-log" icon={UserCheck} label="Approval Log" isActive={isActive('/dashboard/approval-log')} />
+                <>
+                  <NavLink href="/dashboard/approval-log" icon={UserCheck} label="Approval Log" isActive={isActive('/dashboard/approval-log')} />
+                  <NavLink href="/dashboard/report-damage" icon={MessageSquareWarning} label="Report Damage" isActive={isActive('/dashboard/report-damage')} />
+                </>
               )}
             </>
           )}

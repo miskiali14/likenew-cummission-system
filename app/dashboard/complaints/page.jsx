@@ -409,6 +409,7 @@ export default function ComplaintsPage() {
                         {canSeeAllBranches && <div>{c.branch}{c.phone ? ` · ${c.phone}` : ''}</div>}
                         {!canSeeAllBranches && c.phone && <div>{c.phone}</div>}
                         {c.orderId && <div>Order #{c.orderId}</div>}
+                        {c.reportedDepartment && <div>Spotted in {c.reportedDepartment === 'WASHING' ? 'Washing' : 'Ironing'}</div>}
                         {c.loggedByName && <div>Logged by {c.loggedByName}</div>}
                       </div>
                     </td>

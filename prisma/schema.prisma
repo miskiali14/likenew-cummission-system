@@ -456,6 +456,10 @@ model Complaint {
   customerName   String
   phone          String?
   orderId        String?           // free-text reference to the related order, if any
+  // Set automatically (never client-supplied) when a SUPERVISOR logs a
+  // Damaged Item complaint spotted during washing/ironing — lets Customer
+  // Care see which department it came from. Null for every other creator.
+  reportedDepartment Department?
   // More than one can apply to a single complaint (e.g. both a damaged
   // item and a delayed order).
   category       ComplaintCategory[] @default([OTHER])
