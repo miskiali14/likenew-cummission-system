@@ -294,6 +294,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
                 <>
                   <NavLink href="/dashboard/approval-log" icon={UserCheck} label="Approval Log" isActive={isActive('/dashboard/approval-log')} />
                   <NavLink href="/dashboard/damage-reports" icon={MessageSquareWarning} label="Report Damage" isActive={isActive('/dashboard/damage-reports')} />
+                  <NavLink href="/dashboard/complaints" icon={MessageSquareWarning} label="Complaints" isActive={isActive('/dashboard/complaints')} />
                 </>
               )}
             </>

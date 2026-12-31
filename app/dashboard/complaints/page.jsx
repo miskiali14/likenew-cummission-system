@@ -69,9 +69,13 @@ export default function ComplaintsPage() {
   // branches; everyone who can see complaints can also manage/resolve them —
   // Sales/Call Center mark one PASSED when they can't resolve it themselves,
   // so Customer Care can pick it up.
-  const canSeeAllBranches = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user?.role);
+  // SUPERVISOR is view-only here — full cross-branch visibility, same as
+  // Admin/Customer Care, but no create/manage/resolve ability (that stays
+  // with Sales/Customer Care/Call Center/Admin — see canManage below).
+  const canSeeAllBranches = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user?.role);
   const canManage = ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user?.role);
   const canDelete = ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS'].includes(user?.role);
+  const canCreate = user?.role !== 'SUPERVISOR';
   // Only the people who actually pick up passed-along complaints need the
   // "Passed" tab/count — Sales and Call Center can still pass one off (see
   // the per-row action button), they just don't need this view themselves.
@@ -89,7 +93,7 @@ export default function ComplaintsPage() {
       return;
     }
     const parsedUser = JSON.parse(storedUser);
-    if (!['ADMIN', 'SALES', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(parsedUser.role)) {
+    if (!['ADMIN', 'SALES', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(parsedUser.role)) {
       router.push('/dashboard');
       return;
     }
@@ -292,12 +296,14 @@ export default function ComplaintsPage() {
           <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Complaints</h1>
           <p className="text-sm text-gray-500 dark:text-ink-400">Customer complaints — logged, tracked, and resolved</p>
         </div>
-        <button
-          onClick={openAddModal}
-          className="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium transition shadow-sm"
-        >
-          <PlusCircle size={18} /> Log Complaint
-        </button>
+        {canCreate && (
+          <button
+            onClick={openAddModal}
+            className="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 text-sm font-medium transition shadow-sm"
+          >
+            <PlusCircle size={18} /> Log Complaint
+          </button>
+        )}
       </div>
 
       {/* Status counts — always shows the full breakdown, independent of the active tab */}
