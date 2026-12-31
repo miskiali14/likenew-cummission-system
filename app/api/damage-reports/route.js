@@ -38,7 +38,7 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const { customerName, phone, orderId, description, branch } = body;
+    const { customerName, phone, orderId, description, branch, department } = body;
 
     if (!customerName || !description) {
       return NextResponse.json(
@@ -49,11 +49,17 @@ export async function POST(request) {
     if (!['HQ', 'KM5'].includes(branch)) {
       return NextResponse.json({ message: 'Please select a branch' }, { status: 400 });
     }
+    // Picked explicitly at logging time rather than assumed from the
+    // Supervisor's own account — the damaged item may have come from
+    // either department regardless of who's reporting it.
+    if (!['WASHING', 'IRONING'].includes(department)) {
+      return NextResponse.json({ message: 'Please select a department' }, { status: 400 });
+    }
 
     const report = await prisma.damageReport.create({
       data: {
         branch,
-        department: user.department,
+        department,
         customerName,
         phone: phone || null,
         orderId: orderId || null,

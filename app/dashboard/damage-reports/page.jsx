@@ -12,7 +12,7 @@ const STATUS_STYLE = {
 };
 const STATUS_LABEL = { OPEN: 'Open', IN_PROGRESS: 'In Progress', RESOLVED: 'Resolved' };
 
-const emptyForm = { customerName: '', phone: '', orderId: '', description: '', branch: '' };
+const emptyForm = { customerName: '', phone: '', orderId: '', description: '', branch: '', department: '' };
 
 export default function DamageReportsPage() {
   const router = useRouter();
@@ -75,15 +75,15 @@ export default function DamageReportsPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.branch) {
-      showToast('error', 'Please select a branch');
+    if (!formData.branch || !formData.department) {
+      showToast('error', 'Please select a branch and department');
       return;
     }
     setSubmitting(true);
     try {
       await API.post('/damage-reports', formData);
       showToast('success', 'Reported to Customer Care');
-      setFormData({ ...emptyForm, branch: formData.branch });
+      setFormData({ ...emptyForm, branch: formData.branch, department: formData.department });
       fetchReports();
     } catch (err) {
       showToast('error', err.response?.data?.message || 'Failed to send report');
@@ -135,6 +135,7 @@ export default function DamageReportsPage() {
       orderId: r.orderId || '',
       description: r.description,
       branch: r.branch,
+      department: r.department,
     });
   };
 
@@ -238,6 +239,19 @@ export default function DamageReportsPage() {
                 <option value="KM5">KM5</option>
               </select>
             </div>
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Department</label>
+            <select
+              required
+              value={formData.department}
+              onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+              className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+            >
+              <option value="" disabled>Select department</option>
+              <option value="WASHING">Washing</option>
+              <option value="IRONING">Ironing</option>
+            </select>
           </div>
           <div>
             <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">What happened to the item?</label>
@@ -466,6 +480,18 @@ export default function DamageReportsPage() {
                 >
                   <option value="HQ">HQ</option>
                   <option value="KM5">KM5</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Department</label>
+                <select
+                  required
+                  value={editForm.department}
+                  onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
+                  className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  <option value="WASHING">Washing</option>
+                  <option value="IRONING">Ironing</option>
                 </select>
               </div>
               <div>

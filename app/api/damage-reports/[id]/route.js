@@ -6,8 +6,9 @@ const VALID_STATUSES = ['OPEN', 'IN_PROGRESS', 'RESOLVED'];
 
 // Update a damage report. Admin/Customer Care can resolve one (status,
 // resolution notes) for any report. Supervisor can only correct the
-// details (customer name, phone, order ID, branch, description) of a
-// report they personally logged — resolving stays Customer Care's job.
+// details (customer name, phone, order ID, branch, department,
+// description) of a report they personally logged — resolving stays
+// Customer Care's job.
 export async function PATCH(request, { params }) {
   const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'SUPERVISOR']);
   if (auth.response) return auth.response;
@@ -28,7 +29,7 @@ export async function PATCH(request, { params }) {
     }
 
     const body = await request.json();
-    const { status, resolutionNotes, customerName, phone, orderId, branch, description } = body;
+    const { status, resolutionNotes, customerName, phone, orderId, branch, department, description } = body;
 
     if (user.role === 'SUPERVISOR' && (status !== undefined || resolutionNotes !== undefined)) {
       return NextResponse.json(
@@ -42,6 +43,9 @@ export async function PATCH(request, { params }) {
     }
     if (branch !== undefined && !['HQ', 'KM5'].includes(branch)) {
       return NextResponse.json({ message: 'Invalid branch' }, { status: 400 });
+    }
+    if (department !== undefined && !['WASHING', 'IRONING'].includes(department)) {
+      return NextResponse.json({ message: 'Invalid department' }, { status: 400 });
     }
 
     const report = await prisma.damageReport.update({
@@ -60,6 +64,7 @@ export async function PATCH(request, { params }) {
         ...(phone !== undefined && { phone: phone || null }),
         ...(orderId !== undefined && { orderId: orderId || null }),
         ...(branch !== undefined && { branch }),
+        ...(department !== undefined && { department }),
         ...(description !== undefined && { description }),
       },
     });
