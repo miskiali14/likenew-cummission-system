@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import API from '@/lib/api';
-import { Loader2, AlertTriangle, Send, CheckCircle2, X, Clock, CheckCheck, Trash2, MessageSquareWarning } from 'lucide-react';
+import { Loader2, AlertTriangle, Send, CheckCircle2, X, Clock, CheckCheck, Trash2, MessageSquareWarning, Edit2 } from 'lucide-react';
 
 const STATUS_STYLE = {
   OPEN: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800',
@@ -29,6 +29,8 @@ export default function DamageReportsPage() {
   const [branchFilter, setBranchFilter] = useState('All');
   const [resolveTarget, setResolveTarget] = useState(null);
   const [resolveNotes, setResolveNotes] = useState('');
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(emptyForm);
 
   const canManage = ['ADMIN', 'CUSTOMER_CARE'].includes(user?.role);
 
@@ -122,6 +124,30 @@ export default function DamageReportsPage() {
       fetchReports();
     } catch (err) {
       showToast('error', 'Failed to delete damage report');
+    }
+  };
+
+  const openEditModal = (r) => {
+    setEditTarget(r);
+    setEditForm({
+      customerName: r.customerName,
+      phone: r.phone || '',
+      orderId: r.orderId || '',
+      description: r.description,
+      branch: r.branch,
+    });
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    try {
+      await API.patch(`/damage-reports/${editTarget.id}`, editForm);
+      showToast('success', 'Damage report updated');
+      setEditTarget(null);
+      fetchReports();
+    } catch (err) {
+      showToast('error', err.response?.data?.message || 'Failed to update damage report');
     }
   };
 
@@ -321,6 +347,24 @@ export default function DamageReportsPage() {
                       <Trash2 size={18} />
                     </button>
                   )}
+                  {user.role === 'SUPERVISOR' && r.createdById === user.id && (
+                    <>
+                      <button
+                        onClick={() => openEditModal(r)}
+                        className="text-slate-400 dark:text-ink-500 hover:text-brand-600 dark:hover:text-brand-400 p-1 rounded-lg hover:bg-brand-50 dark:hover:bg-brand-900/30 transition"
+                        title="Edit — only you can edit what you logged"
+                      >
+                        <Edit2 size={18} />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(r.id)}
+                        className="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 p-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 transition"
+                        title="Delete — only you can delete what you logged"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             ))}
@@ -370,6 +414,83 @@ export default function DamageReportsPage() {
                   className="px-4 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-700 flex items-center gap-1.5"
                 >
                   <CheckCheck size={16} /> Mark as Resolved
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4 z-40">
+          <div className="bg-white dark:bg-ink-800 rounded-xl shadow-xl w-full max-w-md p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-xl font-bold text-gray-800 dark:text-white">Edit Damage Report</h2>
+            <form onSubmit={handleEditSubmit} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Customer Name</label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.customerName}
+                  onChange={(e) => setEditForm({ ...editForm, customerName: e.target.value })}
+                  className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Phone Number</label>
+                  <input
+                    type="tel"
+                    value={editForm.phone}
+                    onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Order ID</label>
+                  <input
+                    type="text"
+                    value={editForm.orderId}
+                    onChange={(e) => setEditForm({ ...editForm, orderId: e.target.value })}
+                    className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">Branch</label>
+                <select
+                  required
+                  value={editForm.branch}
+                  onChange={(e) => setEditForm({ ...editForm, branch: e.target.value })}
+                  className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
+                >
+                  <option value="HQ">HQ</option>
+                  <option value="KM5">KM5</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 dark:text-ink-300 mb-1">What happened to the item?</label>
+                <textarea
+                  required
+                  rows={3}
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  className="w-full border border-slate-300 dark:border-ink-600 dark:bg-ink-700 dark:text-white rounded-lg p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  className="px-4 py-2 border border-slate-300 dark:border-ink-600 rounded-lg text-sm font-medium text-gray-600 dark:text-ink-300 hover:bg-gray-50 dark:hover:bg-ink-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-brand-600 text-white rounded-lg text-sm font-medium hover:bg-brand-700"
+                >
+                  Save
                 </button>
               </div>
             </form>
