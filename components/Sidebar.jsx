@@ -159,6 +159,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
                 <NavLink href="/dashboard/complaints" icon={MessageSquareWarning} label="Complaints" isActive={isActive('/dashboard/complaints')} indent />
                 <NavLink href="/dashboard/complaints/report" icon={BarChart3} label="Complaints Report" isActive={isActive('/dashboard/complaints/report')} indent />
                 <NavLink href="/dashboard/damage-reports" icon={MessageSquareWarning} label="Damage Reports" isActive={isActive('/dashboard/damage-reports')} indent />
+                <NavLink href="/dashboard/damage-reports/report" icon={BarChart3} label="Damage Reports Report" isActive={isActive('/dashboard/damage-reports/report')} indent />
               </NavGroup>
 
               <NavGroup storageKey="admin_deadstock" label="Dead Stock">
@@ -199,6 +200,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
               <NavLink href="/dashboard/complaints" icon={MessageSquareWarning} label="Complaints" isActive={isActive('/dashboard/complaints')} />
               <NavLink href="/dashboard/complaints/report" icon={BarChart3} label="Complaints Report" isActive={isActive('/dashboard/complaints/report')} />
               <NavLink href="/dashboard/damage-reports" icon={MessageSquareWarning} label="Damage Reports" isActive={isActive('/dashboard/damage-reports')} />
+              <NavLink href="/dashboard/damage-reports/report" icon={BarChart3} label="Damage Reports Report" isActive={isActive('/dashboard/damage-reports/report')} />
               <NavLink href="/dashboard/dead-stock" icon={Boxes} label="Dead Stock" isActive={isActive('/dashboard/dead-stock')} />
               <NavLink href="/dashboard/dead-stock/report" icon={BarChart3} label="Dead Stock Report" isActive={isActive('/dashboard/dead-stock/report')} />
               <NavLink href="/dashboard/new-dead-stock" icon={PackagePlus} label="New Dead Stock" isActive={isActive('/dashboard/new-dead-stock')} />
@@ -294,6 +296,7 @@ export default function Sidebar({ user, isOpen = false, onClose = () => {} }) {
                 <>
                   <NavLink href="/dashboard/approval-log" icon={UserCheck} label="Approval Log" isActive={isActive('/dashboard/approval-log')} />
                   <NavLink href="/dashboard/damage-reports" icon={MessageSquareWarning} label="Report Damage" isActive={isActive('/dashboard/damage-reports')} />
+                  <NavLink href="/dashboard/damage-reports/report" icon={BarChart3} label="Damage Reports Report" isActive={isActive('/dashboard/damage-reports/report')} />
                   <NavLink href="/dashboard/complaints" icon={MessageSquareWarning} label="Complaints" isActive={isActive('/dashboard/complaints')} />
                 </>
               )}
