@@ -5,11 +5,10 @@ import { todayStr } from '@/lib/date';
 
 const VALID_CATEGORIES = ['DAMAGED', 'DELAYED', 'LOST', 'QUALITY', 'STAFF', 'OTHER'];
 
-// Customer complaints — Admin, Customer Care, and Call Center see every
-// branch; Sales sees and registers complaints for their own branch only
-// (Call Center can view/add but not edit, resolve, or delete — see [id]).
-// SUPERVISOR is narrower still: they only log a Damaged Item spotted in
-// production, so they only ever see the ones they personally logged.
+// Customer complaints — Admin, Customer Care, Call Center, and Supervisor
+// see every branch; Sales sees and registers complaints for their own
+// branch only (Call Center can view/add but not edit, resolve, or delete —
+// see [id]).
 export async function GET(request) {
   const auth = requireAuth(request, ['ADMIN', 'SALES', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR']);
   if (auth.response) return auth.response;
@@ -22,12 +21,11 @@ export async function GET(request) {
     const dateFrom = searchParams.get('dateFrom');
     const dateTo = searchParams.get('dateTo');
 
-    const branch = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user.role)
+    const branch = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user.role)
       ? (branchParam && branchParam !== 'All' ? branchParam : null)
       : user.branch;
 
     const whereClause = {};
-    if (user.role === 'SUPERVISOR') whereClause.createdById = user.id;
     if (branch) whereClause.branch = branch;
     if (status && status !== 'All') whereClause.status = status;
     if (dateFrom || dateTo) {
@@ -63,32 +61,9 @@ export async function POST(request) {
       );
     }
 
-    // SUPERVISOR has no fixed branch (covers both HQ and KM5), so they pick
-    // the branch manually like Admin/Customer Care do — but unlike those
-    // roles, a Supervisor's complaint is always Damaged Item, tagged with
-    // their own department so Customer Care knows where it came from.
-    if (user.role === 'SUPERVISOR') {
-      if (!['HQ', 'KM5'].includes(body.branch)) {
-        return NextResponse.json({ message: 'Please select a branch' }, { status: 400 });
-      }
-      const complaint = await prisma.complaint.create({
-        data: {
-          branch: body.branch,
-          customerName,
-          phone: phone || null,
-          orderId: orderId || null,
-          category: ['DAMAGED'],
-          description,
-          date: date || todayStr(),
-          loggedByName: loggedByName || null,
-          createdById: user.id,
-          reportedDepartment: user.department,
-        },
-      });
-      return NextResponse.json(complaint, { status: 201 });
-    }
-
-    const branch = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user.role)
+    // SUPERVISOR has no fixed branch (covers both HQ and KM5), so — like
+    // Admin/Customer Care — they pick the branch manually.
+    const branch = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user.role)
       ? (body.branch || user.branch || 'HQ')
       : user.branch;
 
@@ -105,6 +80,9 @@ export async function POST(request) {
         date: date || todayStr(),
         loggedByName: loggedByName || null,
         createdById: user.id,
+        // Lets Customer Care see which department flagged it when a
+        // Supervisor is the one logging a Damaged Item spotted in production.
+        reportedDepartment: user.role === 'SUPERVISOR' ? user.department : null,
       },
     });
 

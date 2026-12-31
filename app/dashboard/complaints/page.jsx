@@ -69,13 +69,13 @@ export default function ComplaintsPage() {
   // branches; everyone who can see complaints can also manage/resolve them —
   // Sales/Call Center mark one PASSED when they can't resolve it themselves,
   // so Customer Care can pick it up.
-  const canSeeAllBranches = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user?.role);
-  const canManage = ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(user?.role);
-  const canDelete = ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS'].includes(user?.role);
+  const canSeeAllBranches = ['ADMIN', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user?.role);
+  const canManage = ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user?.role);
+  const canDelete = ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user?.role);
   // Only the people who actually pick up passed-along complaints need the
   // "Passed" tab/count — Sales and Call Center can still pass one off (see
   // the per-row action button), they just don't need this view themselves.
-  const canSeePassedTab = ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS'].includes(user?.role);
+  const canSeePassedTab = ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(user?.role);
 
   const showToast = (type, message) => {
     setNotification({ type, message });
@@ -89,7 +89,7 @@ export default function ComplaintsPage() {
       return;
     }
     const parsedUser = JSON.parse(storedUser);
-    if (!['ADMIN', 'SALES', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS'].includes(parsedUser.role)) {
+    if (!['ADMIN', 'SALES', 'CUSTOMER_CARE', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR'].includes(parsedUser.role)) {
       router.push('/dashboard');
       return;
     }

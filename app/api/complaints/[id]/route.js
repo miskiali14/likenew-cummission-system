@@ -14,12 +14,12 @@ const VALID_RESPONSIBLE_DEPARTMENTS = [
 ];
 
 // Update a complaint (status, resolution notes, details) — Admin, Customer
-// Care, Sales, and Call Center can all manage/resolve complaints now; if
-// Sales or Call Center can't resolve one themselves, they mark it PASSED so
-// Customer Care picks it up. Resolving requires saying which team/branch was
-// actually responsible for the issue.
+// Care, Sales, Call Center, and Supervisor can all manage/resolve
+// complaints now; if Sales or Call Center can't resolve one themselves,
+// they mark it PASSED so Customer Care picks it up. Resolving requires
+// saying which team/branch was actually responsible for the issue.
 export async function PATCH(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS']);
+  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'SALES', 'CALL_CENTER', 'CUSTOMER_OPS', 'SUPERVISOR']);
   if (auth.response) return auth.response;
   const user = auth.user;
 
@@ -99,9 +99,9 @@ export async function PATCH(request, { params }) {
   }
 }
 
-// Delete a complaint — Admin and Customer Care only, any branch.
+// Delete a complaint — Admin, Customer Care, and Supervisor, any branch.
 export async function DELETE(request, { params }) {
-  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS']);
+  const auth = requireAuth(request, ['ADMIN', 'CUSTOMER_CARE', 'CUSTOMER_OPS', 'SUPERVISOR']);
   if (auth.response) return auth.response;
 
   try {
